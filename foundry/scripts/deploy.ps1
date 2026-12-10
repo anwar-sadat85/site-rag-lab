@@ -1,8 +1,8 @@
-# Previews (default) or applies the permanent Foundry deployment in foundry/infra/main.bicep.
+# Previews (default) or applies the Foundry deployment in foundry/infra/main.bicep.
 # Usage (from anywhere):
 #   .\foundry\scripts\deploy.ps1           # what-if only; changes nothing
 #   .\foundry\scripts\deploy.ps1 -Apply    # what-if, ask for confirmation, then deploy
-# Always incremental: this script never deletes anything, including the resource group.
+# Always incremental: this script never deletes anything. Teardown is down.ps1.
 # Works in Windows PowerShell 5.1 and PowerShell 7.
 param(
     [switch]$Apply
@@ -29,6 +29,19 @@ $sub = & az account show --query "[name, id]" -o tsv
 if ($LASTEXITCODE -ne 0) { throw 'az account show failed' }
 Write-Host "Subscription: $($sub -join ' / ')"
 
+# A soft-deleted account with the same name blocks the deployment until it is purged.
+$deleted = & az cognitiveservices account list-deleted `
+    --query "[?name=='$($c.AccountName)' && location=='$($c.Location)'].name" -o tsv
+if ($LASTEXITCODE -ne 0) { throw 'az cognitiveservices account list-deleted failed' }
+if ($deleted) {
+    throw ("Foundry account $($c.AccountName) is soft-deleted (from an earlier delete), so it can't be " +
+        "created again yet. Run .\foundry\scripts\down.ps1 to purge it, then rerun this script.")
+}
+
+# The signed-in person gets Foundry User on the account, to build and test the agent.
+$userId = & az ad signed-in-user show --query id -o tsv
+if ($LASTEXITCODE -ne 0 -or -not $userId) { throw 'Could not read the signed-in user (az ad signed-in-user show).' }
+
 $deployArgs = @(
     '--location', $c.Location,
     '--name', 'site-rag-foundry',
@@ -42,7 +55,15 @@ $deployArgs = @(
         "embeddingDeploymentName=$($c.EmbeddingDeployment)",
         "logAnalyticsName=$($c.LogAnalyticsName)",
         "appInsightsName=$($c.AppInsightsName)",
-        "appInsightsConnectionName=$($c.AppInsightsConnectionName)"
+        "appInsightsConnectionName=$($c.AppInsightsConnectionName)",
+        "chatDeploymentName=$($c.ChatDeployment)",
+        "chatModelName=$($c.ChatModel)",
+        "chatModelVersion=$($c.ChatModelVersion)",
+        "chatSkuName=$($c.ChatSku)",
+        "chatCapacity=$($c.ChatCapacity)",
+        "searchServiceName=$($c.SearchServiceName)",
+        "searchConnectionName=$($c.SearchConnectionName)",
+        "userPrincipalId=$userId"
 )
 
 Write-Host "What-if for $($c.ResourceGroup) in $($c.Location):"

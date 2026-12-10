@@ -1,0 +1,26 @@
+{
+  "name": "${PREFIX}-indexer",
+  "description": null,
+  "dataSourceName": "${PREFIX}-datasource",
+  "skillsetName": "${PREFIX}-skillset",
+  "targetIndexName": "${PREFIX}-index",
+  "disabled": null,
+  "schedule": null,
+  "parameters": {
+    "batchSize": null,
+    "maxFailedItems": null,
+    "maxFailedItemsPerBatch": null,
+    "configuration": {
+      "parsingMode": "default"
+    }
+  },
+  "fieldMappings": [
+    {
+      "sourceFieldName": "metadata_storage_name",
+      "targetFieldName": "title",
+      "mappingFunction": null
+    }
+  ],
+  "outputFieldMappings": [],
+  "encryptionKey": null
+}

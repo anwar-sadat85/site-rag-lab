@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+out/
+site-crawler/infra/*.json
+.DS_Store

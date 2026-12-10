@@ -1,0 +1,16 @@
+{
+  "name": "${PREFIX}-datasource",
+  "description": null,
+  "type": "azureblob",
+  "credentials": {
+    "connectionString": "ResourceId=${STORAGE_RESOURCE_ID};"
+  },
+  "container": {
+    "name": "${CONTAINER_NAME}",
+    "query": null
+  },
+  "dataChangeDetectionPolicy": null,
+  "dataDeletionDetectionPolicy": null,
+  "encryptionKey": null,
+  "identity": null
+}

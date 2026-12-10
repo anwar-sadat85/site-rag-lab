@@ -1,0 +1,8 @@
+# Pinned to the versions from the first successful ACR build (2026-12-04). Bump deliberately.
+playwright==1.65.3
+trafilatura==2.4.0
+httpx==0.29.0
+defusedxml==0.7.1
+azure-identity==1.27.1
+azure-storage-blob==12.31.1
+aiohttp>=3.9,<4

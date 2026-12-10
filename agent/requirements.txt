@@ -1,0 +1,5 @@
+# Python packages for agent/ and eval/. Installed into the repo's .venv by agent/scripts/common.ps1.
+azure-ai-projects>=2.12,<3
+azure-identity>=1.27,<2
+azure-search-documents>=12.1,<13
+openai>=3.66,<4

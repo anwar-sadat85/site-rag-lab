@@ -1,0 +1,25 @@
+{
+  "name": "site-rag-agent",
+  "description": "Answers questions about New Zealand's Great Walks from DOC pages via Azure AI Search (hybrid + semantic, top 5).",
+  "search_connection_name": "srch-site-rag-lab",
+  "definition": {
+    "kind": "prompt",
+    "model": "gpt-5.4-mini",
+    "instructions": "@instructions.md",
+    "tools": [
+      {
+        "type": "azure_ai_search",
+        "azure_ai_search": {
+          "indexes": [
+            {
+              "project_connection_id": "${SEARCH_CONNECTION_ID}",
+              "index_name": "site-rag-index",
+              "query_type": "vector_semantic_hybrid",
+              "top_k": 5
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

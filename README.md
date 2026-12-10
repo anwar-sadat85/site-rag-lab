@@ -5,10 +5,23 @@ Personal self-study lab: crawl an openly licensed website, index it with Azure A
 | Component | Description |
 |---|---|
 | [`site-crawler/`](site-crawler/) | Container Apps Job that crawls a site from its `sitemap.xml` and writes Markdown to Blob Storage for indexing |
-| [`foundry/`](foundry/) | Permanent Foundry account, project and `text-embedding-3-small` deployment, as Bicep with a what-if-first deploy script |
+| [`foundry/`](foundry/) | Foundry account, project, `text-embedding-3-small` and `gpt-5.4-mini` deployments and the keyless search connection, as Bicep with a what-if-first deploy script and a teardown script |
 | [`search/`](search/) | Azure AI Search (Basic) from Bicep + REST definitions, with `up`/`down` scripts so it only bills while in use |
+| [`agent/`](agent/) | Foundry agent as code: instructions, definition (Azure AI Search tool, hybrid + semantic, top 5) and an idempotent deploy script |
+| [`eval/`](eval/) | Baseline evaluation: end-to-end runs through the agent, and retrieval-only runs against the index |
 
-Planned: search index + Foundry IQ knowledge base, an agent with topic guardrails, and a chat widget + backend.
+Planned: Foundry IQ knowledge base, ingestion tuning (chunking, Markdown clean-up), and a chat widget + backend.
+
+## Run order
+
+```powershell
+.\foundry\scripts\deploy.ps1 -Apply        # once, or after a Foundry teardown
+.\search\scripts\up.ps1                    # each session
+.\agent\scripts\deploy-agent.ps1           # after foundry deploy, or when agent/ changes
+.\eval\run-retrieval.ps1 -Label baseline   # retrieval only
+.\eval\run-eval.ps1 -Label baseline        # end to end through the agent
+.\search\scripts\down.ps1                  # end of session
+```
 
 ## Architecture
 

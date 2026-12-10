@@ -45,7 +45,7 @@ Write-Host "Deleting resource group $($c.SearchResourceGroup) (a few minutes)...
 Invoke-Az group delete -n $c.SearchResourceGroup --yes
 
 # 3. Confirm nothing is left billing.
-$remaining = @(Invoke-Az search service list --query "[].name" -o tsv | Where-Object { $_ })
+$remaining = @(az resource list --resource-type Microsoft.Search/searchServices --query "[].name" -o tsv | Where-Object { $_ })
 if ($remaining.Count -gt 0) {
     Write-Warning "Search services still in this subscription: $($remaining -join ', ')"
 } else {

@@ -16,6 +16,15 @@ $Config = @{
     LogAnalyticsName          = '<Log Analytics workspace name>'
     AppInsightsName           = '<Application Insights name>'
     AppInsightsConnectionName = '<account connection name, e.g. appinsights-xxxxxxxxxxxxx>'
+
+    # Agent: chat model deployment and the keyless Azure AI Search connection
+    ChatDeployment            = 'gpt-5.4-mini'
+    ChatModel                 = 'gpt-5.4-mini'
+    ChatModelVersion          = '2026-03-17'
+    ChatSku                   = 'GlobalStandard'
+    ChatCapacity              = 100          # thousands of tokens per minute
+    SearchServiceName         = '<search service name; same as search/scripts/config.ps1>'
+    SearchConnectionName      = 'srch-site-rag-lab'
 }
 
 $unset = $Config.GetEnumerator() | Where-Object { "$($_.Value)" -match '^<.*>$' } | ForEach-Object { $_.Key }

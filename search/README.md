@@ -4,6 +4,13 @@ Azure AI Search over the crawler's Markdown, built from code: Basic tier, system
 
 There are no keys in the repo. The search service reads Blob Storage and calls Foundry with its managed identity. `up.ps1` fetches the admin key at runtime and keeps it in memory only.
 
+`search.bicep` also grants access to the index:
+
+- **Foundry project identity:** Search Index Data Contributor and Search Service Contributor. The agent's Azure AI Search tool queries the index with this identity, through the keyless `srch-site-rag-lab` project connection. The roles are the ones the Foundry docs require. The template looks up the project's principal ID (`FoundryProjectName` in `config.ps1`) instead of storing it, because it changes each time Foundry is redeployed.
+- **You (whoever runs `up.ps1`):** Search Index Data Reader, so `eval/run-retrieval.ps1` can query with your Entra ID sign-in.
+
+These assignments are scoped to the search service, so they're deleted with it, and `down.ps1` needs no extra cleanup for them.
+
 ## Layout
 
 ```

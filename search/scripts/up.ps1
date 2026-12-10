@@ -22,6 +22,9 @@ Write-Host "Subscription: $($sub -join ' / ')"
 Write-Host "Creating resource group $($c.SearchResourceGroup) in $($c.Location)..."
 Invoke-Az group create -n $c.SearchResourceGroup -l $c.Location -o none
 
+# The signed-in person gets Search Index Data Reader, for eval/run-retrieval.
+$userId = Invoke-Az ad signed-in-user show --query id -o tsv
+
 Write-Host "Deploying search service and role assignments (a few minutes)..."
 Invoke-Az deployment group create `
     -g $c.SearchResourceGroup `
@@ -33,6 +36,8 @@ Invoke-Az deployment group create `
        storageResourceGroup=$($c.StorageResourceGroup) `
        foundryAccountName=$($c.FoundryAccountName) `
        foundryResourceGroup=$($c.FoundryResourceGroup) `
+       foundryProjectName=$($c.FoundryProjectName) `
+       userPrincipalId=$userId `
     -o none
 
 # 2. Values for the ${...} placeholders in search/*.json

@@ -16,6 +16,7 @@ $Config = @{
     ContainerName        = 'website-content'
     FoundryResourceGroup = 'rg-site-rag-lab'
     FoundryAccountName   = 'fdy-site-rag-lab-anwar'
+    FoundryProjectName   = 'rg-site-rag-lab-proj'      # its identity gets query roles on search (agent tool)
     EmbeddingDeployment  = 'text-embedding-3-small'   # deployment name in Foundry
     EmbeddingModel       = 'text-embedding-3-small'   # model name; must produce 1536 dims
 

@@ -5,3 +5,6 @@ __pycache__/
 out/
 site-crawler/infra/*.json
 .DS_Store
+
+# Real names for the Foundry deployment; config.sample.ps1 is the template
+foundry/scripts/config.ps1

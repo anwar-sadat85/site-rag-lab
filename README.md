@@ -5,6 +5,7 @@ Personal self-study lab: crawl an openly licensed website, index it with Azure A
 | Component | Description |
 |---|---|
 | [`site-crawler/`](site-crawler/) | Container Apps Job that crawls a site from its `sitemap.xml` and writes Markdown to Blob Storage for indexing |
+| [`foundry/`](foundry/) | Permanent Foundry account, project and `text-embedding-3-small` deployment, as Bicep with a what-if-first deploy script |
 | [`search/`](search/) | Azure AI Search (Basic) from Bicep + REST definitions, with `up`/`down` scripts so it only bills while in use |
 
 Planned: search index + Foundry IQ knowledge base, an agent with topic guardrails, and a chat widget + backend.

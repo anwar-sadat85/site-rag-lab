@@ -1,16 +1,18 @@
 # site-rag-lab
 
-Personal self-study lab: crawl an openly licensed website, index it with Azure AI Search, and build a grounded Q&A agent on Microsoft Foundry.
+Personal self-study lab: crawl an openly licensed website, index it with Foundry IQ (Azure AI Search), and build a grounded Q&A agent on Microsoft Foundry.
 
 | Component | Description |
 |---|---|
 | [`site-crawler/`](site-crawler/) | Container Apps Job that crawls a site from its `sitemap.xml` and writes Markdown to Blob Storage for indexing |
 | [`foundry/`](foundry/) | Foundry account, project, `text-embedding-3-small` and `gpt-5.4-mini` deployments and the keyless search connection, as Bicep with a what-if-first deploy script and a teardown script |
-| [`search/`](search/) | Azure AI Search (Basic) from Bicep + REST definitions, with `up`/`down` scripts so it only bills while in use |
+| [`search/`](search/) | Foundry IQ (Azure AI Search), Basic tier, from Bicep + REST definitions, with `up`/`down` scripts so it only bills while in use |
 | [`agent/`](agent/) | Foundry agent as code: instructions, definition (Azure AI Search tool, hybrid + semantic, top 5) and an idempotent deploy script |
 | [`eval/`](eval/) | Baseline evaluation: end-to-end runs through the agent, and retrieval-only runs against the index |
 
-Planned: Foundry IQ knowledge base, ingestion tuning (chunking, Markdown clean-up), and a chat widget + backend.
+Azure AI Search has been renamed Foundry IQ (Azure AI Search). The resource type (`Microsoft.Search/searchServices`), APIs, SDKs and roles keep their Azure AI Search names, so the code here does too.
+
+Planned: a Foundry IQ knowledge base (agentic retrieval), ingestion tuning (chunking, Markdown clean-up), and a chat widget + backend.
 
 ## Run order
 
@@ -25,11 +27,12 @@ Planned: Foundry IQ knowledge base, ingestion tuning (chunking, Markdown clean-u
 
 ## Architecture
 
-![site-rag-lab architecture: crawler, Foundry and search resource groups, with ingestion and search flows](architecture/site-search-architecture.drawio.png)
+![site-rag-lab architecture: crawler, Foundry and search resource groups, with ingestion, search and agent query flows](architecture/site-search-architecture.drawio.png)
 
 - **Ingestion (I1–I5):** the crawler job scrapes the site and stores Markdown in Blob Storage. The search indexer fetches the Markdown, chunks it and embeds it with `text-embedding-3-small`, then writes chunks and vectors to the index.
-- **Search (S1–S4):** a query is embedded with the same model, then runs as hybrid (keyword + vector) search with semantic reranking, and the top results are returned.
-- Every service-to-service call uses a managed identity, so no keys are stored anywhere.
+- **Search (S1–S4):** a query is embedded with the same model, then runs as hybrid (keyword + vector) search with semantic reranking, and the top results are returned. `eval/run-retrieval.ps1` queries the index this way.
+- **Agent (A1–A5):** a question goes to the agent (`gpt-5.4-mini` in Foundry Agent Service). The agent writes a search query and sends it to Foundry IQ (Azure AI Search) through its Azure AI Search tool. Search embeds the query, runs the same hybrid search with semantic reranking, and returns the top results. The agent answers from them and cites the source pages. `eval/run-eval.ps1` exercises this path.
+- Every service-to-service call uses a managed identity: the crawler job's identity for Blob Storage, the search service's identity for Blob Storage and the embedding model, and the Foundry project's identity for the agent's calls to search. No keys are stored anywhere. The one exception is `search/scripts/up.ps1`, which reads the search admin key at run time to create the index definitions.
 
 The diagram source is [architecture/site-search-architecture.drawio](architecture/site-search-architecture.drawio). Edit it in draw.io, then re-export the PNG.
 

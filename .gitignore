@@ -8,3 +8,6 @@ site-crawler/infra/*.json
 
 # Real names for the Foundry deployment; config.sample.ps1 is the template
 foundry/scripts/config.ps1
+
+# draw.io backup files
+*.drawio.bkp

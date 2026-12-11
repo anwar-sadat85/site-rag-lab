@@ -75,6 +75,8 @@ jobs:
           name: site-rag-lab-paper
 
       # Creates the release for the tag, using the tag's message as notes; on a re-run, replaces the PDF.
+      # The message is read through the API: gh's --notes-from-tag needs a local clone, and
+      # actions/checkout turns annotated tags into lightweight ones, losing the message.
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,7 +84,16 @@ jobs:
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$TAG" site-rag-lab-paper.pdf --clobber --repo "$GITHUB_REPOSITORY"
-          else
-            gh release create "$TAG" site-rag-lab-paper.pdf --repo "$GITHUB_REPOSITORY" \
-              --title "Paper ${TAG#paper-}" --notes-from-tag --latest
+            exit 0
           fi
+
+          ref_type=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.type)
+          ref_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)
+          if [ "$ref_type" = "tag" ]; then   # annotated tag: use its message
+            gh api "repos/$GITHUB_REPOSITORY/git/tags/$ref_sha" --jq .message > notes.md
+          else                               # lightweight tag: fall back to the commit message
+            gh api "repos/$GITHUB_REPOSITORY/git/commits/$ref_sha" --jq .message > notes.md
+          fi
+
+          gh release create "$TAG" site-rag-lab-paper.pdf --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "Paper ${TAG#paper-}" --notes-file notes.md --latest

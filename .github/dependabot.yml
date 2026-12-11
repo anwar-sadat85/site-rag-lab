@@ -1,0 +1,20 @@
+# Keeps the pinned GitHub Actions in .github/workflows up to date.
+# Workflows pin each action to a full commit SHA with the version in a comment
+# (e.g. actions/checkout@<sha> # v7.0.1); Dependabot updates both in one pull request.
+# Python and container dependencies aren't listed: crawler and indexing versions are
+# experiment variables for the paper, so they change only on purpose.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # Wait a week after a release before proposing it, so a bad or compromised
+    # release has time to be caught and pulled first.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"

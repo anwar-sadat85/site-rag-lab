@@ -9,6 +9,12 @@
 # a digest, so a moved tag can't change what runs. Dependabot (.github/dependabot.yml) proposes action
 # updates. It doesn't track the Pandoc image (PANDOC_IMAGE below), so update its digest by hand when changing versions.
 name: Paper PDF
+# Shown in the runs list, so you can see what a manual run was asked to do (the run page doesn't show inputs).
+run-name: >-
+  ${{ inputs.tag && format('Paper PDF: release {0}', inputs.tag)
+  || startsWith(github.ref, 'refs/tags/paper-v') && format('Paper PDF: release {0}', github.ref_name)
+  || github.event.pull_request.title
+  || 'Paper PDF: build only' }}
 
 on:
   push:
@@ -34,10 +40,39 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # The release decision is made once, here, and passed to the release job.
+    outputs:
+      release: ${{ steps.decide.outputs.release }}
+      tag: ${{ steps.decide.outputs.tag }}
     steps:
+      # Works out which tag (if any) to build and release: the typed tag for a manual run, the pushed
+      # tag for a tag push, none otherwise. Trims stray spaces and rejects anything that isn't paper-v*.
+      - name: Decide what to build
+        id: decide
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${INPUT_TAG#"${INPUT_TAG%%[![:space:]]*}"}"   # trim leading whitespace
+          tag="${tag%"${tag##*[![:space:]]}"}"               # trim trailing whitespace
+          if [ -z "$tag" ] && [[ "$GITHUB_REF" == refs/tags/paper-v* ]]; then
+            tag="$GITHUB_REF_NAME"
+          fi
+          if [ -n "$tag" ]; then
+            if ! [[ "$tag" =~ ^paper-v[0-9A-Za-z._-]+$ ]]; then
+              echo "::error::'$tag' isn't a paper-v* tag. Enter a tag such as paper-v0.1, or leave it empty to build only."
+              exit 1
+            fi
+            ref="refs/tags/$tag"; release=true
+            echo "Building **$tag** and publishing it as a release." >> "$GITHUB_STEP_SUMMARY"
+          else
+            ref="$GITHUB_REF"; release=false
+            echo "Building **$GITHUB_REF** only; no release (no paper-v* tag given)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          { echo "tag=$tag"; echo "ref=$ref"; echo "release=$release"; } >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ steps.decide.outputs.ref }}
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -72,7 +107,7 @@ jobs:
           path: site-rag-lab-paper.pdf
 
   release:
-    if: startsWith(github.ref, 'refs/tags/paper-v') || startsWith(inputs.tag, 'paper-v')
+    if: needs.build.outputs.release == 'true'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -88,7 +123,7 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || github.ref_name }}
+          TAG: ${{ needs.build.outputs.tag }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$TAG" site-rag-lab-paper.pdf --clobber --repo "$GITHUB_REPOSITORY"

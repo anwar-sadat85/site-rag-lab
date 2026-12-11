@@ -48,6 +48,8 @@ The PDF is built by [.github/workflows/paper-pdf.yml](../.github/workflows/paper
 - **A pull request that changes the paper, the results or the diagram** builds the PDF and attaches it to the workflow run (Actions > the run > Artifacts), so you can check it before merging. It also fails if the results tables in `paper.md` are out of date.
 - **Actions > Paper PDF > Run workflow** builds it on demand. Leave *tag* empty for an artifact only, or enter an existing `paper-v*` tag to build that version and publish its release (for tags pushed before the workflow existed, such as `paper-v0.1`, or to rebuild one).
 
+The repository's Actions policy allows only GitHub-made actions in `uses:`, and every action is pinned to a commit SHA. Pandoc runs from its official image (`pandoc/latex:3.6`, pinned by digest) through `docker run` in a script step, since the policy would block it as a `uses: docker://` action. Dependabot updates the actions; update the image digest by hand.
+
 So releasing a version is: update the version and status box in `paper.md`, merge, then tag and push:
 
 ```powershell

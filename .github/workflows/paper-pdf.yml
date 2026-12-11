@@ -7,7 +7,7 @@
 #
 # Every action is pinned to a full commit SHA (version in the trailing comment) and the Pandoc image to
 # a digest, so a moved tag can't change what runs. Dependabot (.github/dependabot.yml) proposes action
-# updates. It doesn't read docker:// references, so update the Pandoc digest by hand when changing versions.
+# updates. It doesn't track the Pandoc image (PANDOC_IMAGE below), so update its digest by hand when changing versions.
 name: Paper PDF
 
 on:
@@ -47,19 +47,23 @@ jobs:
       - name: Check the results tables are up to date
         run: python paper/scripts/build_tables.py --check
 
+      # Pandoc's official image, pinned by digest. Run with `docker run`, not `uses: docker://`, because the
+      # repository's Actions policy only allows GitHub-made actions in `uses:` (owner's decision; see
+      # paper/README.md). The digest pin is what guarantees which image runs.
       # --resource-path=paper lets the diagram's ../architecture/... path resolve as it does on GitHub.
       - name: Build PDF
-        uses: docker://pandoc/latex:3.6@sha256:505c16cb042a5cb2e7825da6ea7368278e8eb8fc3aff06062e80f790ca00dec8
-        with:
-          args: >-
-            paper/paper.md
-            --resource-path=paper
-            --pdf-engine=lualatex
-            --toc
-            -V geometry:margin=2.5cm
-            -V colorlinks=true
-            -V linkcolor=blue
-            -V urlcolor=blue
+        env:
+          PANDOC_IMAGE: pandoc/latex:3.6@sha256:505c16cb042a5cb2e7825da6ea7368278e8eb8fc3aff06062e80f790ca00dec8
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/data" -w /data "$PANDOC_IMAGE" \
+            paper/paper.md \
+            --resource-path=paper \
+            --pdf-engine=lualatex \
+            --toc \
+            -V geometry:margin=2.5cm \
+            -V colorlinks=true \
+            -V linkcolor=blue \
+            -V urlcolor=blue \
             -o site-rag-lab-paper.pdf
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

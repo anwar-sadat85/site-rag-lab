@@ -9,7 +9,7 @@ Personal self-study lab: crawl an openly licensed website, index it with Foundry
 | [`search/`](search/) | Foundry IQ (Azure AI Search), Basic tier, from Bicep + REST definitions, with `up`/`down` scripts so it only bills while in use |
 | [`agent/`](agent/) | Foundry agent as code: instructions, definition (Azure AI Search tool, hybrid + semantic, top 5) and an idempotent deploy script |
 | [`eval/`](eval/) | Baseline evaluation: end-to-end runs through the agent, and retrieval-only runs against the index |
-| [`paper/`](paper/) | The write-up: setup, method, results and ingestion experiments, versioned with the experiments (work in progress) |
+| [`paper/`](paper/) | The write-up: setup, method, results and ingestion experiments, versioned with the experiments (work in progress). [Download the latest PDF](https://github.com/anwar-sadat85/site-rag-lab/releases/latest/download/site-rag-lab-paper.pdf) |
 
 Azure AI Search has been renamed Foundry IQ (Azure AI Search). The resource type (`Microsoft.Search/searchServices`), APIs, SDKs and roles keep their Azure AI Search names, so the code here does too.
 

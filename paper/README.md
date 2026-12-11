@@ -38,7 +38,24 @@ Results tables are generated, not typed. In `paper.md`, each table sits between 
 
 The script uses the newest run with each label in `eval/results/`. To compare an experiment with the baseline, add a second block with the experiment's label (for example `<!-- table:retrieval:exp-01-dedupe -->`).
 
-## Building a PDF or HTML
+## Download
+
+**[Download the latest version as a PDF](https://github.com/anwar-sadat85/site-rag-lab/releases/latest/download/site-rag-lab-paper.pdf)**, or pick a version from [Releases](https://github.com/anwar-sadat85/site-rag-lab/releases).
+
+The PDF is built by [.github/workflows/paper-pdf.yml](../.github/workflows/paper-pdf.yml):
+
+- **Pushing a `paper-vX.Y` tag** builds the PDF and publishes it as a GitHub Release named after the version, with the tag's message as release notes. The file is always `site-rag-lab-paper.pdf`, so the download link above always serves the newest version.
+- **A pull request that changes the paper, the results or the diagram** builds the PDF and attaches it to the workflow run (Actions > the run > Artifacts), so you can check it before merging. It also fails if the results tables in `paper.md` are out of date.
+- **Actions > Paper PDF > Run workflow** builds it on demand. Leave *tag* empty for an artifact only, or enter an existing `paper-v*` tag to build that version and publish its release (for tags pushed before the workflow existed, such as `paper-v0.1`, or to rebuild one).
+
+So releasing a version is: update the version and status box in `paper.md`, merge, then tag and push:
+
+```powershell
+git tag -a paper-v0.2 -m "Paper v0.2: <what changed>"
+git push origin paper-v0.2
+```
+
+## Building a PDF or HTML locally
 
 The paper is plain Markdown with a YAML header, so it renders on GitHub as is. For a standalone copy, use [Pandoc](https://pandoc.org) from the `paper/` folder (so the diagram's relative path resolves):
 

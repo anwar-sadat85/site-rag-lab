@@ -1,0 +1,88 @@
+# Builds paper/paper.md into a PDF.
+# - Pull requests that touch the paper: build it and attach the PDF to the run (Actions > run > Artifacts),
+#   so a broken build is caught before merging.
+# - Pushing a paper-v* tag: build it and publish it as a GitHub Release, so readers can download it.
+#   The file is always named site-rag-lab-paper.pdf, so this link always serves the newest version:
+#   https://github.com/<owner>/<repo>/releases/latest/download/site-rag-lab-paper.pdf
+name: Paper PDF
+
+on:
+  push:
+    tags: ["paper-v*"]
+  pull_request:
+    paths:
+      - "paper/**"
+      - "eval/results/**"
+      - "architecture/*.png"
+      - ".github/workflows/paper-pdf.yml"
+  # Run by hand from Actions > Paper PDF. With a tag (e.g. paper-v0.1), builds that tag's paper and
+  # publishes it as a release: use it for tags pushed before this workflow existed, or to rebuild one.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "paper-v* tag to build and release (leave empty to build only)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # Fails if the results tables in paper.md don't match eval/results (standard library only).
+      - name: Check the results tables are up to date
+        run: python paper/scripts/build_tables.py --check
+
+      # --resource-path=paper lets the diagram's ../architecture/... path resolve as it does on GitHub.
+      - name: Build PDF
+        uses: docker://pandoc/latex:3.6
+        with:
+          args: >-
+            paper/paper.md
+            --resource-path=paper
+            --pdf-engine=lualatex
+            --toc
+            -V geometry:margin=2.5cm
+            -V colorlinks=true
+            -V linkcolor=blue
+            -V urlcolor=blue
+            -o site-rag-lab-paper.pdf
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-rag-lab-paper
+          path: site-rag-lab-paper.pdf
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/paper-v') || startsWith(inputs.tag, 'paper-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site-rag-lab-paper
+
+      # Creates the release for the tag, using the tag's message as notes; on a re-run, replaces the PDF.
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" site-rag-lab-paper.pdf --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" site-rag-lab-paper.pdf --repo "$GITHUB_REPOSITORY" \
+              --title "Paper ${TAG#paper-}" --notes-from-tag --latest
+          fi

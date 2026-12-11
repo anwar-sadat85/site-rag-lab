@@ -1,7 +1,7 @@
 ---
 title: "Grounded answers from a public website: building and tuning a retrieval-augmented agent on Microsoft Foundry"
 subtitle: "A self-study lab using New Zealand's Great Walks pages"
-author: "<author>"
+author: "Anwar Sadat"
 version: "0.1"
 status: "Work in progress"
 date: "2026-12-11"

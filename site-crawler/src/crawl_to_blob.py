@@ -7,8 +7,9 @@ Foundry IQ indexing.
 Features
 - Sitemap index + gzipped sitemaps, include/exclude regex filters
 - Renders JavaScript pages in headless Chromium (images/fonts/media blocked)
-- Strips nav/footer/cookie boilerplate (trafilatura), keeps tables and links
-- YAML front matter (url, title, description, lastmod, section) for citations
+- Strips nav/footer/cookie boilerplate (trafilatura), keeps headings, tables and links
+- YAML front matter (url, title, description, lastmod, section) on each Markdown file
+- Writes each page a second time as search-ready chunks, split at headings (chunking.py)
 - Incremental: only uploads pages whose content hash changed
 - Deletes blobs for pages that disappeared from the sitemap (with safety guard)
 - PDFs/Office docs linked in the sitemap are uploaded as-is (the indexer cracks them)
@@ -37,9 +38,12 @@ from urllib import robotparser
 from urllib.parse import quote, urlparse
 
 import httpx
+import lxml.html
 import trafilatura
 from defusedxml import ElementTree as ET
 from playwright.async_api import Browser, async_playwright
+
+from chunking import chunk_records, drop_repeats, drop_sections
 
 log = logging.getLogger("crawler")
 
@@ -53,8 +57,45 @@ _STRIP = os.environ.get("CRAWL_STRIP_LINES")
 STRIP_LINES = re.compile(_STRIP) if _STRIP else None
 
 
+_DROP = os.environ.get("CRAWL_DROP_SECTIONS")
+DROP_SECTIONS = re.compile(_DROP) if _DROP else None
+
+HEADING_TAGS = "self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6"
+
+
+def main_content(html: str) -> str:
+    """The page's <main> element as plain, attribute-free HTML, or the whole page if it has none.
+
+    On pages built from nested layout components (DOC's accordions), trafilatura can't find the
+    main text and falls back to a mode that silently drops every heading. Giving it only <main>,
+    without the wrapper elements, avoids that. A button that holds a heading is an accordion
+    title, so its heading is kept; other buttons are removed.
+    """
+    found = lxml.html.fromstring(html).xpath("//main")
+    if not found:
+        return html
+    main = found[0]
+    for el in list(main.iter("svg", "script", "style", "form", "iframe", "noscript")):
+        el.drop_tree()
+    for button in main.xpath(".//button"):
+        if button.xpath(f".//*[{HEADING_TAGS}]"):
+            button.drop_tag()
+        else:
+            button.drop_tree()
+    for el in list(main.iterdescendants("div", "section", "span")):
+        el.drop_tag()
+    for el in main.iter():
+        if isinstance(el.tag, str):
+            for name in set(el.attrib) - {"href", "colspan", "rowspan"}:
+                del el.attrib[name]
+    main.tag = "article"
+    return f"<html><body>{lxml.html.tostring(main, encoding='unicode', with_tail=False)}</body></html>"
+
+
 def strip_boilerplate(body: str) -> str:
-    """Drop whole lines matching CRAWL_STRIP_LINES (site logo/header text the extractor kept)."""
+    """Drop sections whose heading matches CRAWL_DROP_SECTIONS (shared footers), then whole lines
+    matching CRAWL_STRIP_LINES (site logo/header text the extractor kept)."""
+    body = drop_sections(body, DROP_SECTIONS)
     if not STRIP_LINES:
         return body
     kept = [ln for ln in body.splitlines() if not STRIP_LINES.search(ln.strip())]
@@ -169,8 +210,9 @@ class Store:
             self.cred = DefaultAzureCredential()
             self.svc = BlobServiceClient(self.args.account_url, credential=self.cred)
             self.content = self.svc.get_container_client(self.args.container)
+            self.chunks = self.svc.get_container_client(self.args.chunks_container)
             self.state_c = self.svc.get_container_client(self.args.state_container)
-            for c in (self.content, self.state_c):
+            for c in (self.content, self.chunks, self.state_c):
                 if not await c.exists():
                     await c.create_container()
         return self
@@ -209,14 +251,33 @@ class Store:
             metadata=meta,
         )
 
+    def blob_url(self, name: str) -> str:
+        base = "https://local" if self.local_dir else self.args.account_url.rstrip("/")
+        return f"{base}/{self.args.container}/{name}"
+
+    async def put_chunks(self, name: str, data: bytes):
+        """The page's chunks, as a JSON array the search indexer reads with parsingMode jsonArray."""
+        if self.local_dir:
+            path = self.local_dir / "_chunks" / f"{name}.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            return
+        from azure.storage.blob import ContentSettings
+        await self.chunks.upload_blob(
+            f"{name}.json", data, overwrite=True,
+            content_settings=ContentSettings(content_type="application/json; charset=utf-8"))
+
     async def delete(self, name: str):
+        """Remove a page's blob and its chunks."""
         if self.local_dir:
             (self.local_dir / name).unlink(missing_ok=True)
+            (self.local_dir / "_chunks" / f"{name}.json").unlink(missing_ok=True)
             return
-        try:
-            await self.content.delete_blob(name)
-        except Exception as e:  # already gone
-            log.warning("delete %s: %s", name, e)
+        for container, blob in ((self.content, name), (self.chunks, f"{name}.json")):
+            try:
+                await container.delete_blob(blob)
+            except Exception as e:  # already gone
+                log.warning("delete %s: %s", blob, e)
 
 
 # --------------------------------------------------------------------------- crawling
@@ -261,7 +322,7 @@ async def drop(url, store, state):
         await store.delete(state.pop(url)["blob"])
 
 
-async def process(entry: SitemapEntry, browser, http, store, state, args, stats, sem, robots):
+async def process(entry: SitemapEntry, browser, http, store, state, args, stats, sem, robots, page_chunks):
     url = entry.url
     async with sem:
         if robots and not robots.can_fetch(USER_AGENT, url):
@@ -287,7 +348,7 @@ async def process(entry: SitemapEntry, browser, http, store, state, args, stats,
                     if canonical and canonical.rstrip("/") != url.rstrip("/"):
                         log.debug("canonical differs: %s -> %s", url, canonical)
                     body = trafilatura.extract(
-                        html, url=url, output_format="markdown", include_links=True,
+                        main_content(html), url=url, output_format="markdown", include_links=True,
                         include_tables=True, include_images=False, include_comments=False,
                         favor_recall=True) or ""
                     body = strip_boilerplate(body)
@@ -301,6 +362,7 @@ async def process(entry: SitemapEntry, browser, http, store, state, args, stats,
                     title = title or (meta.title if meta else "") or url
                     data = build_markdown(url, title, desc, entry.lastmod, body).encode("utf-8")
                     name, ctype = blob_name_for(url, markdown=True), "text/markdown; charset=utf-8"
+                    page_chunks[url] = chunk_records(store.blob_url(name), url, title, desc, entry.lastmod, body)
 
                 h = sha256(data)
                 prev = state.get(url)
@@ -320,6 +382,7 @@ async def process(entry: SitemapEntry, browser, http, store, state, args, stats,
                     stats["uploaded"] += 1
                     log.info("uploaded %s -> %s", url, name)
                 state[url] = {"blob": name, "hash": h, "lastmod": entry.lastmod,
+                              "chunks_hash": prev.get("chunks_hash") if prev and prev.get("blob") == name else None,
                               "crawled": datetime.now(timezone.utc).isoformat(timespec="seconds")}
                 if args.delay:
                     await asyncio.sleep(args.delay)
@@ -330,6 +393,19 @@ async def process(entry: SitemapEntry, browser, http, store, state, args, stats,
                     log.error("FAILED %s: %s", url, e)
                     return None  # keep existing blob; don't treat as removed
                 await asyncio.sleep(2 * attempt)
+
+
+async def write_chunks(page_chunks: dict, store, state, stats):
+    """Once every page is in, drop chunks repeated from sub-pages and upload the files that changed.
+    Pages that failed this run aren't in page_chunks, so their existing chunks stay as they are."""
+    stats["chunks_repeated"] = drop_repeats(page_chunks)
+    for url, records in page_chunks.items():
+        stats["chunks"] += len(records)
+        data = json.dumps(records, ensure_ascii=False, indent=1).encode("utf-8")
+        h = sha256(data)
+        if state[url].get("chunks_hash") != h:
+            await store.put_chunks(state[url]["blob"], data)
+            state[url]["chunks_hash"] = h
 
 
 async def main(args):
@@ -362,7 +438,8 @@ async def main(args):
 
         robots = None if args.ignore_robots else await load_robots(http, args.sitemap)
         stats = dict.fromkeys(
-            ["uploaded", "unchanged", "failed", "deleted", "thin_skipped", "noindex_skipped", "robots_skipped"], 0)
+            ["uploaded", "unchanged", "failed", "deleted", "thin_skipped", "noindex_skipped", "robots_skipped",
+             "chunks", "chunks_repeated"], 0)
 
         async with Store(args) as store, async_playwright() as pw:
             if store.local_dir:
@@ -370,11 +447,20 @@ async def main(args):
             state = await store.load_state()
             browser = await pw.chromium.launch(args=["--disable-dev-shm-usage"])  # small /dev/shm in containers
             sem = asyncio.Semaphore(args.concurrency)
+            page_chunks: dict[str, list[dict]] = {}
             try:
                 await asyncio.gather(*[
-                    process(e, browser, http, store, state, args, stats, sem, robots) for e in entries])
+                    process(e, browser, http, store, state, args, stats, sem, robots, page_chunks) for e in entries])
+                await write_chunks(page_chunks, store, state, stats)
             finally:
                 await browser.close()
+
+            # Remove pages that CRAWL_EXCLUDE now skips. That is a deliberate setting, not a sign of a
+            # broken sitemap, so it applies even when include/limit turn off the deletes below.
+            for u in [u for u in state if args.exclude and re.search(args.exclude, u)]:
+                await store.delete(state.pop(u)["blob"])
+                stats["deleted"] += 1
+                log.info("deleted (excluded): %s", u)
 
             # Remove pages that are no longer in the sitemap (or now skipped)
             live = {e.url for e in entries}
@@ -407,6 +493,8 @@ def parse_args(argv=None):
     ap.add_argument("--account-url", default=_env("STORAGE_ACCOUNT_URL"),
                     help="https://<account>.blob.core.windows.net [STORAGE_ACCOUNT_URL]")
     ap.add_argument("--container", default=_env("CONTENT_CONTAINER", "website-content"), help="[CONTENT_CONTAINER]")
+    ap.add_argument("--chunks-container", default=_env("CHUNKS_CONTAINER", "website-chunks"),
+                    help="Search-ready chunks, read by the search indexer [CHUNKS_CONTAINER]")
     ap.add_argument("--state-container", default=_env("STATE_CONTAINER", "crawl-state"),
                     help="Separate container so the state file isn't indexed [STATE_CONTAINER]")
     ap.add_argument("--local-dir", help="Write to this folder instead of Blob Storage (testing)")

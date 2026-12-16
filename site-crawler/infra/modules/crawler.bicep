@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Resource-group-scope resources for the site crawler:
 //   - User-assigned managed identity (runs the job, pulls the image, writes blobs)
-//   - Storage account (no shared keys) + blob soft delete + 2 containers
+//   - Storage account (no shared keys) + blob soft delete + 3 containers
 //   - Azure Container Registry (admin user disabled; AcrPull via identity)
 //   - Log Analytics workspace + Container Apps environment (Consumption)
 //   - Container Apps Job with a manual trigger
@@ -17,6 +17,7 @@ param crawlExclude string
 param crawlInclude string
 param crawlConcurrency int
 param crawlStripLines string
+param crawlDropSections string
 param crawlUserAgent string
 param crawlHeaderName string
 @secure()
@@ -39,6 +40,7 @@ var jobName = take('caj-${baseName}-crawler', 32)
 var useCrawlerHeader = !empty(crawlHeaderName) && !empty(crawlHeaderValue)
 
 var contentContainerName = 'website-content'
+var chunksContainerName = 'website-chunks'
 var stateContainerName = 'crawl-state'
 
 // Built-in role definition IDs
@@ -95,6 +97,14 @@ resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01'
 resource contentContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
   parent: blobService
   name: contentContainerName
+  properties: {
+    publicAccess: 'None'
+  }
+}
+
+resource chunksContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobService
+  name: chunksContainerName
   properties: {
     publicAccess: 'None'
   }
@@ -236,12 +246,14 @@ resource crawlerJob 'Microsoft.App/jobs@2024-03-01' = {
             { name: 'SITEMAP_URL', value: sitemapUrl }
             { name: 'STORAGE_ACCOUNT_URL', value: storage.properties.primaryEndpoints.blob }
             { name: 'CONTENT_CONTAINER', value: contentContainerName }
+            { name: 'CHUNKS_CONTAINER', value: chunksContainerName }
             { name: 'STATE_CONTAINER', value: stateContainerName }
             { name: 'CRAWL_EXCLUDE', value: crawlExclude }
             { name: 'CRAWL_INCLUDE', value: crawlInclude }
             { name: 'CRAWL_CONCURRENCY', value: string(crawlConcurrency) }
             { name: 'CRAWL_USER_AGENT', value: crawlUserAgent }
             { name: 'CRAWL_STRIP_LINES', value: crawlStripLines }
+            { name: 'CRAWL_DROP_SECTIONS', value: crawlDropSections }
           ], useCrawlerHeader ? [
             { name: 'CRAWL_HEADER_NAME', value: crawlHeaderName }
             { name: 'CRAWL_HEADER_VALUE', secretRef: 'crawl-header-value' }
@@ -254,6 +266,7 @@ resource crawlerJob 'Microsoft.App/jobs@2024-03-01' = {
     identityAcrPull
     identityBlobContributor
     contentContainer
+    chunksContainer
     stateContainer
   ]
 }
@@ -264,6 +277,7 @@ output jobName string = crawlerJob.name
 output storageAccountName string = storage.name
 output storageBlobEndpoint string = storage.properties.primaryEndpoints.blob
 output contentContainer string = contentContainerName
+output chunksContainer string = chunksContainerName
 output identityName string = identity.name
 output identityPrincipalId string = identity.properties.principalId
 output identityClientId string = identity.properties.clientId

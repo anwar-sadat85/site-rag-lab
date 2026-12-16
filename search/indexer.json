@@ -11,16 +11,21 @@
     "maxFailedItems": null,
     "maxFailedItemsPerBatch": null,
     "configuration": {
-      "parsingMode": "default"
+      "parsingMode": "jsonArray"
     }
   },
   "fieldMappings": [
     {
-      "sourceFieldName": "metadata_storage_name",
-      "targetFieldName": "title",
+      "sourceFieldName": "chunk_id",
+      "targetFieldName": "chunk_id",
       "mappingFunction": null
     }
   ],
-  "outputFieldMappings": [],
+  "outputFieldMappings": [
+    {
+      "sourceFieldName": "/document/text_vector",
+      "targetFieldName": "text_vector"
+    }
+  ],
   "encryptionKey": null
 }

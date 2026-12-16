@@ -13,7 +13,7 @@ $Config = @{
     # the search identity's role assignments on them); they are never modified or deleted.
     StorageResourceGroup = 'rg-srl-crawler-dev'
     StorageAccountName   = 'stsrldevsflzlijjqz4ia'
-    ContainerName        = 'website-content'
+    ContainerName        = 'website-chunks'      # the crawler's search-ready chunks (JSON)
     FoundryResourceGroup = 'rg-site-rag-lab'
     FoundryAccountName   = 'fdy-site-rag-lab-anwar'
     FoundryProjectName   = 'rg-site-rag-lab-proj'      # its identity gets query roles on search (agent tool)

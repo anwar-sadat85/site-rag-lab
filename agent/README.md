@@ -29,7 +29,7 @@ Claude can't be deployed in australiaeast, and Foundry Agent Service doesn't lis
 
 ## Known baseline limitations
 
-These are deliberate for the baseline: the index schema and chunking are the variables being studied.
+These describe the baseline (tag `exp-00-baseline`), where the index schema and chunking were left as they were on purpose. Version 0.2 of the ingestion gives every chunk `url`, `title` and `heading` fields to remove both. Whether the agent's search tool passes `url` on to the model is still to be confirmed on the first run.
 
 - **No URL field.** The page URL and real title only appear in the YAML front matter at the start of each page's first chunk. When that chunk is retrieved, the agent cites the real title and URL from it. In the first playground test, both URLs it gave were genuine front-matter values. When only later chunks of a page are retrieved, there's no URL to cite.
 - **Titles aren't unique.** The index `title` is the blob file name, so many pages share one. For example, every Great Walk has a `fees-and-bookings.md`. The semantic ranker's title field and the agent both see these ambiguous titles.

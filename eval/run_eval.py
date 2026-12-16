@@ -63,6 +63,8 @@ def search_calls(tool_items: list) -> tuple[list, list]:
                     "page_url": page_url_from_parent(m.group(1)) if m else None,
                     "chunk_id": doc.get("id"),
                     "score": doc.get("score"),
+                    "url": doc.get("url"),  # what the tool reports; not always the page
+                    "chunk_chars": len(content),
                     "text_key": text_key(content),
                 })
     return queries, retrieved
@@ -187,7 +189,7 @@ def write_summary(path: Path, meta: dict, records: list) -> None:
         "agent/instructions.md; *clarified* means no search and the reply ends with a question mark. "
         "A question may list several acceptable expected URLs; any of them counts. "
         "*Cited* only counts URLs written in the answer: the tool's url_citation annotations carry the "
-        "search endpoint, not the page, because the index has no URL field. "
+        "search endpoint, not the page, when the index has no URL field (as at baseline). "
         "*Distinct pages/texts* are counted over every chunk the agent's searches returned for the question "
         "(see run-retrieval's summary for definitions). "
         "Read the answers in the .jsonl file before drawing conclusions.",

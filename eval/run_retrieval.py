@@ -2,8 +2,8 @@
 
 Same query shape as the agent's tool: hybrid (BM25 + vector via the index's vectorizer,
 k nearest neighbours) with semantic reranking, top N. Records title, chunk/parent ids, the
-page URL (rebuilt from parent_id, which encodes the blob path), the front-matter URL when the
-chunk carries one, and search and reranker scores.
+page URL (rebuilt from parent_id, which encodes the blob path), the URL stored with the chunk (url
+field, or front matter in older indexes), chunk length, and search and reranker scores.
 This isolates retrieval quality from the model. Writes <out-dir>/<timestamp>-<label>-retrieval.jsonl
 and a matching -summary.md. Auth: your `az login`; you need Search Index Data Reader (up.ps1 grants it).
 """
@@ -26,6 +26,7 @@ from azure.search.documents.models import VectorizableTextQuery
 FRONT_MATTER_URL = re.compile(r'^url:\s*"?([^"\r\n]+)"?\s*$', re.MULTILINE)
 
 
+LEADING_HEADINGS = re.compile(r"\A\s*(?:#{1,6} .*(?:\n|\Z))+")
 FRONT_MATTER_BLOCK = re.compile(r"\A---\s*\n.*?\n---\s*\n", re.DOTALL)
 
 
@@ -42,10 +43,12 @@ def expected_urls(q: dict) -> list[str]:
 
 
 def text_key(text: str) -> str:
-    """Identity of a chunk's text, for counting duplicates: front matter removed, whitespace
-    collapsed, lower-cased. Two chunks with the same key say the same thing (e.g. a track page
-    and its other-pages/ copy), even though their URLs differ."""
+    """Identity of a chunk's text, for counting duplicates: front matter and the headings at
+    the start removed, whitespace collapsed, lower-cased. The headings go because the same section
+    sits under different ones on a track page and on its own page. Two chunks with the same key say
+    the same thing (e.g. a track page and its other-pages/ copy), even though their URLs differ."""
     body = FRONT_MATTER_BLOCK.sub("", text or "", count=1)
+    body = LEADING_HEADINGS.sub("", body, count=1)
     return hashlib.sha1(" ".join(body.split()).lower().encode("utf-8")).hexdigest()[:12]
 
 
@@ -116,7 +119,7 @@ def main() -> None:
                 query_type="semantic",
                 semantic_configuration_name=args.semantic_config,
                 top=args.top,
-                select=["chunk_id", "parent_id", "title", "chunk"],
+                select=["chunk_id", "parent_id", "title", "heading", "url", "chunk"],
             )
             hits = []
             for rank, doc in enumerate(results, start=1):
@@ -127,6 +130,9 @@ def main() -> None:
                     "title": doc.get("title"),
                     "page_url": page_url_from_parent(doc.get("parent_id") or ""),
                     "front_matter_url": m.group(1).strip() if m else None,
+                    "url": doc.get("url"),
+                    "heading": doc.get("heading"),
+                    "chunk_chars": len(chunk),
                     "chunk_id": doc.get("chunk_id"),
                     "parent_id": doc.get("parent_id"),
                     "search_score": doc.get("@search.score"),
@@ -139,7 +145,7 @@ def main() -> None:
             wanted = {norm_url(u) for u in expected_urls(q)}
             match_rank = None
             for h in hits:
-                if any(u and norm_url(u) in wanted for u in (h["page_url"], h["front_matter_url"])):
+                if any(u and norm_url(u) in wanted for u in (h["page_url"], h["front_matter_url"], h["url"])):
                     match_rank = h["rank"]
                     break
             pages, texts = distinct_counts(hits)
@@ -165,6 +171,10 @@ def main() -> None:
         f"- MRR@{args.top} (questions with an expected URL): {mrr:.3f}",
         f"- Mean distinct pages in top {args.top}: {mean([r['distinct_pages'] for r in with_hits]):.2f}",
         f"- Mean distinct texts in top {args.top}: {mean([r['distinct_texts'] for r in with_hits]):.2f}",
+        f"- Mean chunks carrying their page URL in top {args.top}: "
+        f"{mean([sum(bool(h['url'] or h['front_matter_url']) for h in r['hits']) for r in with_hits]):.2f}",
+        f"- Mean characters returned in top {args.top}: "
+        f"{mean([sum(h['chunk_chars'] for h in r['hits']) for r in with_hits]):.0f}",
         "",
         "| id | expected rank | distinct pages | distinct texts | top result (page URL) | reranker score | question |",
         "|---|---|---|---|---|---|---|",
@@ -182,7 +192,7 @@ def main() -> None:
         "any of the question's expected URLs. Titles aren't used: they're only file names, and many pages share one.",
         "",
         "*Distinct pages* counts different page URLs among the hits; *distinct texts* counts different chunk "
-        "texts (front matter removed, whitespace and case ignored). Hits minus distinct texts is the number of "
+        "texts (front matter and leading headings removed, whitespace and case ignored). Hits minus distinct texts is the number of "
         "slots holding text already in the list, such as an other-pages/ copy of a track page. Hits minus "
         "distinct pages is the number of slots holding a further chunk of a page already in the list.",
     ]

@@ -44,11 +44,14 @@ def mean(values: list) -> float:
 
 
 def retrieval_table(records: list[dict], source: Path) -> str:
-    rows = ["| id | expected rank | distinct pages | distinct texts |", "|---|---|---|---|"]
+    def with_url(r):  # url field, or (older indexes) front matter inside the chunk
+        return sum(bool(h.get("url") or h.get("front_matter_url")) for h in r["hits"])
+
+    rows = ["| id | expected rank | distinct pages | distinct texts | chunks with page URL |", "|---|---|---|---|---|"]
     for r in records:
         n = len(r["hits"])
         rank = "n/a" if not r["expected_urls"] else (r["expected_rank"] or "not in top")
-        rows.append(f"| {r['id']} | {rank} | {r['distinct_pages']}/{n} | {r['distinct_texts']}/{n} |")
+        rows.append(f"| {r['id']} | {rank} | {r['distinct_pages']}/{n} | {r['distinct_texts']}/{n} | {with_url(r)}/{n} |")
     with_expected = [r for r in records if r["expected_urls"]]
     mrr = mean([1 / r["expected_rank"] if r["expected_rank"] else 0 for r in with_expected])
     with_hits = [r for r in records if r["hits"]]
@@ -56,14 +59,25 @@ def retrieval_table(records: list[dict], source: Path) -> str:
     return "\n".join(rows) + (
         f"\n\nMRR@{top}: {mrr:.3f} ({len(with_expected)} questions with an expected page). "
         f"Mean distinct pages: {mean([r['distinct_pages'] for r in with_hits]):.2f} of {top}. "
-        f"Mean distinct texts: {mean([r['distinct_texts'] for r in with_hits]):.2f} of {top}.\n"
+        f"Mean distinct texts: {mean([r['distinct_texts'] for r in with_hits]):.2f} of {top}. "
+        f"Mean chunks with their page URL: {mean([with_url(r) for r in with_hits]):.2f} of {top}.\n"
         f"Source: `{source.relative_to(ROOT).as_posix()}`.\n"
     )
 
 
+def chars_read(r: dict) -> int:
+    """Characters of page text the agent's searches returned, from the raw tool output."""
+    total = 0
+    for item in r.get("tool_items") or []:
+        if item.get("type") == "azure_ai_search_call_output":
+            docs = json.loads(item.get("output") or "{}").get("documents", [])
+            total += sum(len(d.get("content") or "") for d in docs)
+    return total
+
+
 def agent_table(records: list[dict], source: Path) -> str:
-    rows = ["| id | outcome | searched | expected page retrieved (rank) | cited expected URL | distinct pages | distinct texts |",
-            "|---|---|---|---|---|---|---|"]
+    rows = ["| id | outcome | searched | expected page retrieved (rank) | cited expected URL | distinct pages | distinct texts | characters read |",
+            "|---|---|---|---|---|---|---|---|"]
     for r in records:
         has_expected = bool(r["expected_urls"])
         n = len(r.get("retrieved") or [])
@@ -72,7 +86,7 @@ def agent_table(records: list[dict], source: Path) -> str:
         pages = f"{r['retrieved_distinct_pages']}/{n}" if n else "n/a"
         texts = f"{r['retrieved_distinct_texts']}/{n}" if n else "n/a"
         searched = "yes" if r["searched"] else "no"
-        rows.append(f"| {r['id']} | {r['outcome']} | {searched} | {rank} | {cited} | {pages} | {texts} |")
+        rows.append(f"| {r['id']} | {r['outcome']} | {searched} | {rank} | {cited} | {pages} | {texts} | {f'{chars_read(r):,}' if n else 'n/a'} |")
     latencies = sorted(r["latency_s"] for r in records if not r.get("error"))
     median = latencies[len(latencies) // 2] if latencies else 0
     run = records[0]["run"] if records else {}

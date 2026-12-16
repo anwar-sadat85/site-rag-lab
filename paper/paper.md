@@ -7,13 +7,13 @@ status: "Work in progress"
 date: "2026-12-16"
 ---
 
-> **Status: work in progress, draft of version 0.2.**
+> **Status: work in progress, version 0.2.**
 > This version turns the limitations found in version 0.1 into one set of ingestion improvements (section 7). The improvements are indexed and evaluated (section 7.3). The baseline agent was only recorded once, so the comparison of answers is limited.
-> Baseline experiment: tag `exp-00-baseline`. Improved ingestion: tag `exp-01-ingestion-cleanup` (to come).
+> Code and results for this version: git tag `paper-v0.2`. Baseline experiment: tag `exp-00-baseline`. Improved ingestion: tag `exp-01-ingestion-cleanup`.
 
 ### What changed in this version
 
-- v0.2 (draft): the four planned ingestion changes (E1–E4) are made together, as one improvement over the baseline, instead of one per version. Section 6.1 is corrected, section 6.2 is new (headings and track alerts missing from the copy), and the results gain three measures: chunks with a page URL, characters read and repeated text.
+- v0.2: the four planned ingestion changes (E1–E4) are made together, as one improvement over the baseline, instead of one per version. Section 6.1 is corrected, section 6.2 is new (headings and track alerts missing from the copy), and the results gain three measures: chunks with a page URL, characters read and repeated text.
 - v0.1: first draft. Setup, method, baseline results and the limitations found so far.
 
 ---

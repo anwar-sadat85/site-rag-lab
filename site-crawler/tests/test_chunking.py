@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from chunking import body_key, chunk_markdown, chunk_records, drop_repeats, drop_sections  # noqa: E402
+from chunking import body_lines, chunk_markdown, chunk_records, drop_repeats, drop_sections  # noqa: E402
 
 PAGE = """# Some Track
 Intro text.
@@ -57,7 +57,7 @@ class Chunking(unittest.TestCase):
             return chunk_records("https://a/website-content/x.md", url, "T", "", "", body)
         pages = {
             "https://s/one/": rec("https://s/one/", "## Fees\n$30\n## Other\nonly here"),
-            "https://s/one/fees/": rec("https://s/one/fees/", "## Introduction\n$30"),
+            "https://s/one/fees/": rec("https://s/one/fees/", "## Introduction\nWhat it costs.\n$30"),
             "https://s/two/": rec("https://s/two/", "## Fees\n$30"),
         }
         self.assertEqual(drop_repeats(pages), 1)
@@ -65,8 +65,13 @@ class Chunking(unittest.TestCase):
         self.assertEqual(len(pages["https://s/one/fees/"]), 1)
         self.assertEqual(len(pages["https://s/two/"]), 1)
 
-    def test_body_key_ignores_headings_above_the_text(self):
-        self.assertEqual(body_key("# A\n## B\nSame  text"), body_key("# C\nsame text"))
+    def test_body_lines_ignore_url_and_headings(self):
+        self.assertEqual(body_lines("url: https://s/\n# A\n## B\nSame  text"), body_lines("# C\nsame text"))
+
+    def test_every_chunk_names_its_page(self):
+        for r in chunk_records("https://a/website-content/h/p.md", "https://h/p/", "T", "", "", PAGE):
+            self.assertTrue(r["chunk"].startswith("url: https://h/p/\n# Some Track\n") or
+                            r["chunk"].startswith("url: https://h/p/\n# T\n"))
 
     def test_ids_are_unique_and_valid_search_keys(self):
         records = chunk_records("https://a/website-content/h/p.md", "https://h/p/", "T", "", "", PAGE)

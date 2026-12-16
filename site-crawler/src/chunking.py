@@ -152,29 +152,31 @@ def chunk_records(blob_url: str, url: str, title: str, description: str, lastmod
         "heading": c["heading"],
         "description": description,
         "lastmod": lastmod or None,
-        "chunk": c["chunk"],
+        # Foundry's search tool passes the model only the chunk text and title, not the url field,
+        # so the address has to be in the text for the agent to cite it.
+        "chunk": f"url: {url}\n{c['chunk']}",
     } for n, c in enumerate(chunk_markdown(title, body, max_chars))]
 
 
-def body_key(chunk: str) -> str:
-    """A chunk's text without the headings above it, whitespace and case ignored. The same
+def body_lines(chunk: str) -> list[str]:
+    """A chunk's lines without its url line and headings, whitespace and case ignored. The same
     section has different headings above it on a track page and on its own page."""
-    return " ".join(re.sub(r"\A(?:#{1,6} .*(?:\n|\Z))+", "", chunk).split()).lower()
+    return [" ".join(line.split()).lower() for line in chunk.splitlines()
+            if line.strip() and not HEADING.match(line) and not line.startswith("url: ")]
 
 
 def drop_repeats(pages: dict[str, list[dict]]) -> int:
-    """pages maps URL -> chunk records. Removes each chunk whose text also appears on a page below
-    it in the URL tree (a track page repeats its fees-and-bookings/ page), keeping the copy on the
-    more specific page. Equal text on unrelated pages is kept: it's about different tracks."""
-    owners: dict[str, list[str]] = {}
-    for url, records in pages.items():
-        for r in records:
-            owners.setdefault(body_key(r["chunk"]), []).append(url)
+    """pages maps URL -> chunk records. Removes each chunk whose every line also appears on one page
+    below it in the URL tree (a track page repeats its fees-and-bookings/ page), keeping the copy on
+    the more specific page. Comparing lines, not whole chunks, finds a repeat even when the sub-page
+    adds a sentence or is cut elsewhere. Equal text on unrelated pages is kept: it's about
+    different tracks."""
+    lines = {url: {line for r in records for line in body_lines(r["chunk"])} for url, records in pages.items()}
     removed = 0
     for url, records in pages.items():
         base = url.rstrip("/") + "/"
-        kept = [r for r in records
-                if not any(o != url and o.startswith(base) for o in owners[body_key(r["chunk"])])]
+        below = [lines[other] for other in pages if other != url and other.startswith(base)]
+        kept = [r for r in records if not any(set(body_lines(r["chunk"])) <= page for page in below)]
         removed += len(records) - len(kept)
         records[:] = kept
     return removed

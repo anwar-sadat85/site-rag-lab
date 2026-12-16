@@ -18,6 +18,8 @@ param crawlInclude string
 param crawlConcurrency int
 param crawlStripLines string
 param crawlDropSections string
+param crawlWaitElement string
+param crawlWaitResponse string
 param crawlUserAgent string
 param crawlHeaderName string
 @secure()
@@ -254,6 +256,8 @@ resource crawlerJob 'Microsoft.App/jobs@2024-03-01' = {
             { name: 'CRAWL_USER_AGENT', value: crawlUserAgent }
             { name: 'CRAWL_STRIP_LINES', value: crawlStripLines }
             { name: 'CRAWL_DROP_SECTIONS', value: crawlDropSections }
+            { name: 'CRAWL_WAIT_ELEMENT', value: crawlWaitElement }
+            { name: 'CRAWL_WAIT_RESPONSE', value: crawlWaitResponse }
           ], useCrawlerHeader ? [
             { name: 'CRAWL_HEADER_NAME', value: crawlHeaderName }
             { name: 'CRAWL_HEADER_VALUE', secretRef: 'crawl-header-value' }

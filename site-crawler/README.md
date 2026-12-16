@@ -107,6 +107,7 @@ Logs: Log Analytics → `ContainerAppConsoleLogs_CL` (filter on `ContainerJobNam
 | `CRAWL_MIN_CHARS` | 200 | Skip near-empty pages |
 | `CRAWL_STRIP_LINES` | – | Regex; whole lines matching it are removed (logo/header leftovers) |
 | `CRAWL_DROP_SECTIONS` | – | Regex; sections whose heading matches it are removed, with their sub-sections (shared footers) |
+| `CRAWL_WAIT_ELEMENT` / `CRAWL_WAIT_RESPONSE` | – | Regexes. When a page's HTML matches the first, the crawler waits for a response whose URL matches the second, and fails the page if it never comes. For content loaded after the page opens, such as DOC's track alerts |
 | `CRAWL_LIMIT` | 0 (all) | Crawl only the first N URLs; deletes are skipped |
 | `CRAWL_MAX_DELETE_RATIO` | 0.2 | Refuse to delete if more than this fraction of pages vanished |
 | `CRAWL_IGNORE_ROBOTS` | false | Ignore robots.txt / meta noindex |

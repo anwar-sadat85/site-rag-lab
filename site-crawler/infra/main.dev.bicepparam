@@ -19,6 +19,10 @@ param crawlStripLines = '^(Department of Conservation \\| Te Papa Atawhai|https:
 // Sections repeated on every main track page: campaign footer, generic safety list, feedback link
 param crawlDropSections = '^(Nature.s in trouble|Stay safe in the outdoors|Give feedback|Page-level feedback)$'
 
+// Track alerts (closures, washouts) are fetched after the page opens; don't store a page without them
+param crawlWaitElement = '<doc-alerts'
+param crawlWaitResponse = '/api/alerts/'
+
 // Optional: your Entra object ID (az ad signed-in-user show --query id -o tsv)
 // so you can browse the generated Markdown in the portal.
 param adminPrincipalId = '8d9be3b7-4cf7-499e-aeef-83f49c96b65a'

@@ -60,6 +60,13 @@ STRIP_LINES = re.compile(_STRIP) if _STRIP else None
 _DROP = os.environ.get("CRAWL_DROP_SECTIONS")
 DROP_SECTIONS = re.compile(_DROP) if _DROP else None
 
+# Content a page fetches after it opens, e.g. DOC's track alerts. When the page's HTML matches
+# CRAWL_WAIT_ELEMENT, a response whose URL matches CRAWL_WAIT_RESPONSE must arrive before the page
+# is read. If it doesn't, the page fails and is retried, rather than being stored without it.
+_WAIT_EL, _WAIT_RESP = os.environ.get("CRAWL_WAIT_ELEMENT"), os.environ.get("CRAWL_WAIT_RESPONSE")
+WAIT_ELEMENT = re.compile(_WAIT_EL) if _WAIT_EL and _WAIT_RESP else None
+WAIT_RESPONSE = re.compile(_WAIT_RESP) if _WAIT_EL and _WAIT_RESP else None
+
 HEADING_TAGS = "self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6"
 
 
@@ -281,6 +288,17 @@ class Store:
 
 
 # --------------------------------------------------------------------------- crawling
+async def wait_for_steady_text(page, quiet_s: float = 1.0, max_s: float = 15.0):
+    """Wait until the page's text has stopped changing for quiet_s seconds."""
+    length, quiet, waited, step = -1, 0.0, 0.0, 0.25
+    while quiet < quiet_s and waited < max_s:
+        now = await page.evaluate("() => (document.querySelector('main') || document.body).textContent.length")
+        quiet = quiet + step if now == length else 0.0
+        length = now
+        await asyncio.sleep(step)
+        waited += step
+
+
 async def render_page(browser: Browser, url: str, timeout_ms: int) -> tuple[int, str, str, str, bool]:
     ctx = await browser.new_context(user_agent=USER_AGENT, java_script_enabled=True)
     page = await ctx.new_page()
@@ -298,6 +316,13 @@ async def render_page(browser: Browser, url: str, timeout_ms: int) -> tuple[int,
             await route.continue_()
 
     await page.route("**/*", handle)
+    late_status: asyncio.Future = asyncio.get_running_loop().create_future()
+
+    def on_response(r):
+        if WAIT_RESPONSE and not late_status.done() and WAIT_RESPONSE.search(r.url):
+            late_status.set_result(r.status)
+
+    page.on("response", on_response)
     try:
         resp = await page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
         try:  # give client-side rendering a moment, but don't hang on analytics polling
@@ -305,6 +330,14 @@ async def render_page(browser: Browser, url: str, timeout_ms: int) -> tuple[int,
         except Exception:
             pass
         status = resp.status if resp else 0
+        if status < 400 and WAIT_ELEMENT and WAIT_ELEMENT.search(await resp.text()):
+            try:
+                late = await asyncio.wait_for(late_status, timeout_ms / 1000)
+            except asyncio.TimeoutError:
+                raise RuntimeError("late content (CRAWL_WAIT_RESPONSE) never arrived") from None
+            if late >= 400:
+                raise RuntimeError(f"late content (CRAWL_WAIT_RESPONSE): HTTP {late}")
+            await wait_for_steady_text(page)
         html = await page.content()
         title = (await page.title()).strip()
         noindex = await page.evaluate(

@@ -2,17 +2,18 @@
 title: "Grounded answers from a public website: building and tuning a retrieval-augmented agent on Microsoft Foundry"
 subtitle: "A self-study lab using New Zealand's Great Walks pages"
 author: "Anwar Sadat"
-version: "0.2"
+version: "0.2.1"
 status: "Work in progress"
 date: "2026-12-16"
 ---
 
-> **Status: work in progress, version 0.2.**
-> This version turns the limitations found in version 0.1 into one set of ingestion improvements (section 7). The improvements are indexed and evaluated (section 7.3). The baseline agent was only recorded once, so the comparison of answers is limited.
-> Code and results for this version: git tag `paper-v0.2`. Baseline experiment: tag `exp-00-baseline`. Improved ingestion: tag `exp-01-ingestion-cleanup`.
+> **Status: work in progress, version 0.2.1.**
+> Version 0.2 turns the limitations found in version 0.1 into one set of ingestion improvements (section 7). The improvements are indexed and evaluated (section 7.3). The baseline agent was only recorded once, so the comparison of answers is limited. Version 0.2.1 adds a diagram of the new flow; the results are unchanged.
+> Code and results for this version: git tag `paper-v0.2.1`. Baseline experiment: tag `exp-00-baseline`. Improved ingestion: tag `exp-01-ingestion-cleanup`.
 
 ### What changed in this version
 
+- v0.2.1: a diagram of the version 0.2 ingestion flow (Figure 2, section 7.1). Figure 1 still shows the baseline. No change to the experiments or results.
 - v0.2: the four planned ingestion changes (E1–E4) are made together, as one improvement over the baseline, instead of one per version. Section 6.1 is corrected, section 6.2 is new (headings and track alerts missing from the copy), and the results gain three measures: chunks with a page URL, characters read and repeated text.
 - v0.1: first draft. Setup, method, baseline results and the limitations found so far.
 

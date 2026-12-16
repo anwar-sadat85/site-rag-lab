@@ -4,11 +4,12 @@ paper.md marks each generated table with a pair of comments:
 
     <!-- table:retrieval:<label> -->  ...  <!-- /table -->
     <!-- table:agent:<label> -->      ...  <!-- /table -->
-    <!-- table:runs:<label>,<label> -->  ...  <!-- /table -->
+    <!-- table:runs:<label>=<name>,<label>=<name> -->  ...  <!-- /table -->
 
 Everything between them is replaced with a table built from the newest run with that label
 (eval/results/<timestamp>-<label>-retrieval.jsonl or <timestamp>-<label>.jsonl). A runs table sums up
-every agent run of each label, because the agent's answers differ between runs.
+every agent run of each label, because the agent's answers differ between runs; =<name> is the name
+to show. The dashes under each header set the column widths in the PDF (Pandoc uses their proportions).
 Run from anywhere: python paper/scripts/build_tables.py [--check]
 --check exits 1 if paper.md would change, without writing it.
 """
@@ -29,7 +30,7 @@ sys.path.insert(0, str(ROOT / "eval"))
 
 from text_measures import repeated_share  # noqa: E402
 
-BLOCK = re.compile(r"(<!-- table:(retrieval|agent|runs):([A-Za-z0-9_.,-]+) -->\n)(.*?)(<!-- /table -->)", re.DOTALL)
+BLOCK = re.compile(r"(<!-- table:(retrieval|agent|runs):([A-Za-z0-9_.,= -]+?) -->\n)(.*?)(<!-- /table -->)", re.DOTALL)
 
 
 def latest(kind: str, label: str) -> Path:
@@ -54,7 +55,7 @@ def retrieval_table(records: list[dict], source: Path) -> str:
     def with_url(r):  # url field, or (older indexes) front matter inside the chunk
         return sum(bool(h.get("url") or h.get("front_matter_url")) for h in r["hits"])
 
-    rows = ["| id | expected rank | distinct pages | distinct texts | chunks with page URL |", "|---|---|---|---|---|"]
+    rows = ["| id | expected rank | distinct pages | distinct texts | chunks with page URL |", "|-----|--------------|--------------|--------------|--------------------|"]
     for r in records:
         n = len(r["hits"])
         rank = "n/a" if not r["expected_urls"] else (r["expected_rank"] or "not in top")
@@ -92,8 +93,9 @@ def invented_urls(r: dict) -> int:
 
 def runs_table(labels: list[str]) -> str:
     rows = ["| version | runs | id | outcomes | cited expected URL | invented addresses | repeated text |",
-            "|---|---|---|---|---|---|---|"]
+            "|----------------|------|-----|------------------------------|------------|------------|----------|"]
     for label in labels:
+        label, _, name = label.partition("=")
         files = sorted(f for f in RESULTS.glob(f"*Z-{label}.jsonl"))
         if not files:
             sys.exit(f"No agent results for label '{label}' in {RESULTS}")
@@ -106,14 +108,15 @@ def runs_table(labels: list[str]) -> str:
             outcomes = ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda x: -x[1]))
             cited = f"{sum(r['cited_expected_url'] for r in ok)}/{len(ok)}" if group[0]["expected_urls"] else "n/a"
             shares = [repeated_share(texts_read(r)) for r in ok if r.get("retrieved")]
-            rows.append(f"| {label} | {len(group)} | {group[0]['id']} | {outcomes} | {cited} | "
+            rows.append(f"| {name or label} | {len(group)} | {group[0]['id']} | {outcomes} | {cited} | "
                         f"{sum(invented_urls(r) for r in ok)} | {f'{mean(shares):.0%}' if shares else 'n/a'} |")
-    return "\n".join(rows) + "\n\nSource: every `eval/results/*-<version>.jsonl` file.\n"
+    return "\n".join(rows) + "\n\nSource: every agent run in `eval/results/` labelled " + ", ".join(
+        f"`{l.partition('=')[0]}`" for l in labels) + ".\n"
 
 
 def agent_table(records: list[dict], source: Path) -> str:
     rows = ["| id | outcome | searched | expected page retrieved (rank) | cited expected URL | distinct pages | distinct texts | characters read |",
-            "|---|---|---|---|---|---|---|---|"]
+            "|-----|-----------|----------|--------------|------------|----------|----------|------------|"]
     for r in records:
         has_expected = bool(r["expected_urls"])
         n = len(r.get("retrieved") or [])

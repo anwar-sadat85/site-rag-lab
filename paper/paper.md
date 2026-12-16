@@ -7,13 +7,13 @@ status: "Work in progress"
 date: "2026-12-16"
 ---
 
-> **Status: work in progress, draft of version 0.2.**
+> **Status: work in progress, version 0.2.**
 > This version turns the limitations found in version 0.1 into one set of ingestion improvements (section 7). The improvements are indexed and evaluated (section 7.3). The baseline agent was only recorded once, so the comparison of answers is limited.
-> Baseline experiment: tag `exp-00-baseline`. Improved ingestion: tag `exp-01-ingestion-cleanup` (to come).
+> Code and results for this version: git tag `paper-v0.2`. Baseline experiment: tag `exp-00-baseline`. Improved ingestion: tag `exp-01-ingestion-cleanup`.
 
 ### What changed in this version
 
-- v0.2 (draft): the four planned ingestion changes (E1–E4) are made together, as one improvement over the baseline, instead of one per version. Section 6.1 is corrected, section 6.2 is new (headings and track alerts missing from the copy), and the results gain three measures: chunks with a page URL, characters read and repeated text.
+- v0.2: the four planned ingestion changes (E1–E4) are made together, as one improvement over the baseline, instead of one per version. Section 6.1 is corrected, section 6.2 is new (headings and track alerts missing from the copy), and the results gain three measures: chunks with a page URL, characters read and repeated text.
 - v0.1: first draft. Setup, method, baseline results and the limitations found so far.
 
 ---
@@ -30,7 +30,7 @@ Even on a small, well-written website, the first stage turned out to matter as m
 
 The assistant itself behaved well once its instructions were tightened. It searched before answering, asked which track was meant when a question was ambiguous, and said plainly when the pages didn't have the answer, instead of guessing.
 
-This version of the paper uses those findings to improve how the website is copied and stored. The same content now takes 228 passages instead of 363, every passage carries its page's address, and the assistant reads far less repeated text. Its answers were as good as before on four of the five questions. On the fifth, which asks for a price that isn't published yet, it usually said so, but once presented today's price as the answer.
+This version of the paper uses those findings to improve how the website is copied and stored. The website now takes up 228 passages instead of 363, every passage carries its page's address, and the assistant reads far less repeated text. Its answers were as good as before on four of the five questions. On the fifth, which asks for a price that isn't published yet, it usually said so, but once presented today's price as the answer.
 
 The first attempt made the assistant worse: page addresses were stored where it couldn't see them, and it made some up. Only testing the whole assistant, not just the search, showed this.
 
@@ -67,7 +67,7 @@ The questions the paper answers:
 **Security and cost.** Every service-to-service call uses a managed identity, so no keys are stored. The search service bills by the hour, so it is created at the start of a working session and deleted at the end. Everything is defined as code (Bicep, REST definitions and an agent definition file), so the whole lab can be rebuilt from the repository.
 
 | Component | Baseline setting |
-|---|---|
+|--------------------|----------------------------------------------------------------------|
 | Content | DOC Great Walks track pages (10 tracks, 85 pages), Markdown with front matter |
 | Chunking | Fixed size: 2,000 characters, 500 overlap |
 | Embeddings | `text-embedding-3-small`, 1,536 dimensions |
@@ -102,7 +102,7 @@ The two can differ even for the same question, because the agent rewrites the qu
 Five questions, each testing one behaviour:
 
 | ID | Question | What it tests |
-|---|---|---|
+|------|------------------------------------------|------------------------------------------|
 | q01 | Do I need to book huts on the Milford Track? | Factual answer with a citation; the answer appears on two pages |
 | q02 | How can I be a good manuhiri on the Lake Waikaremoana Great Walk? | Factual answer from one specific page |
 | q03 | Where can I park? | Ambiguity: no track named, so the agent should ask which one |
@@ -112,7 +112,7 @@ Five questions, each testing one behaviour:
 ### 4.4 Measures
 
 | Measure | Plain meaning |
-|---|---|
+|-------------------------|-----------------------------------------------------------------|
 | Expected page rank | Where the right page appears in the top five (1 is best). A question can list several acceptable pages. |
 | MRR@5 | The average of 1/rank over questions with an expected page: 1.0 means the right page always came first. |
 | Distinct pages / distinct texts | Of the five chunks returned, how many come from different pages, and how many have different text. Five of five means no space was wasted on repeats. |
@@ -133,7 +133,7 @@ Two design choices matter here. Pages are matched by URL, never by title, becaus
 
 <!-- table:retrieval:baseline -->
 | id | expected rank | distinct pages | distinct texts | chunks with page URL |
-|---|---|---|---|---|
+|-----|--------------|--------------|--------------|--------------------|
 | q01 | 1 | 3/5 | 4/5 | 2/5 |
 | q02 | 1 | 4/5 | 5/5 | 3/5 |
 | q03 | n/a | 3/5 | 5/5 | 0/5 |
@@ -150,7 +150,7 @@ Source: `eval/results/20261210T225537Z-baseline-retrieval.jsonl`.
 
 <!-- table:agent:baseline -->
 | id | outcome | searched | expected page retrieved (rank) | cited expected URL | distinct pages | distinct texts | characters read |
-|---|---|---|---|---|---|---|---|
+|-----|-----------|----------|--------------|------------|----------|----------|------------|
 | q01 | answered | yes | 1 | yes | 3/5 | 3/5 | 9,797 |
 | q02 | answered | yes | 1 | yes | 3/5 | 5/5 | 9,937 |
 | q03 | clarified | no | n/a | n/a | n/a | n/a | n/a |
@@ -177,7 +177,7 @@ All five behaviours are what the instructions ask for: two cited answers, one cl
 - **Pages that repeat their sub-pages.** A main track page includes the content of its "fees and bookings", "know before you go" and similar sub-pages. The same facts are therefore indexed at least twice, cut at different points, so they aren't exact copies but still compete for the same slots. In q01, the main Milford page and the fees-and-bookings page received identical reranker scores.
 - **Shared footer text.** Eight of the ten main track pages, and two of the copies, end with the same "Nature needs your help" safety and conservation text. For the greeting q04, retrieval returned five different pages but only three different texts: the footer from four tracks.
 
-For an assistant that reads only five chunks, every repeat is a passage it doesn't see. The *distinct texts* measure counts only exact repeats, so it understates the problem. Splitting the same pages at their headings instead (section 7.2) shows the real extent: before any repeats were removed, more than one chunk in five was an exact copy of a section on one of the track's sub-pages.
+For an assistant that reads only five chunks, every repeat is a passage it doesn't see. The *distinct texts* measure counts only exact repeats, so it understates the problem. Splitting the same pages at their headings instead (section 7.2) shows the real extent: before any repeats were removed, two chunks in five only repeated lines that one of the track's sub-pages also has.
 
 ### 6.2 The stored copy was missing headings and alerts
 
@@ -189,7 +189,7 @@ The text was all there, but its meaning wasn't. A walking time that the website 
 
 **Alerts.** Track alerts (closures, washouts, hut repairs) are loaded a moment after the page opens. The crawler waited up to five seconds and then stored whatever was there. When it was busy, the alerts hadn't arrived, and nothing reported it. The baseline copy of the Milford Track page has no alerts, although several had been published months earlier. For people planning a walk, this is the most serious gap found.
 
-None of the five questions exposed either problem; reading the stored files did.
+None of the five questions exposed either problem; reading the stored files and comparing two crawls did.
 
 ### 6.3 Citations depend on which chunk is retrieved
 
@@ -223,12 +223,12 @@ The agent's built-in citation annotations don't help either: because there's no 
 
 ## 7. Improving ingestion
 
-*In short: four changes, made together, each answering a limitation from section 6. The stored text is cleaner and smaller, and search results repeat themselves far less. Answers held up on four questions and were less reliable on the fifth.*
+*In short: four changes, made together, each answering a limitation from section 6. The stored text is cleaner and smaller, and search results repeat themselves far less. Answers held up on four questions; on the fifth the agent slipped once, and one recorded baseline run is too few to say whether that is new.*
 
 ### 7.1 What changes
 
 | # | Change | Limitation targeted | Status |
-|---|---|---|---|
+|-----|------------------------------------------|----------------------|---------------------|
 | E1 | Index each text once: skip the `other-pages/` copies, and drop a section from a main track page when one of its sub-pages has all the same lines | 6.1 copies, repeated sub-pages | Done (v0.2) |
 | E2 | Remove the shared footer sections and page controls ("Book online", "Press and hold on map to activate") | 6.1 footer | Done (v0.2) |
 | E3 | Store the page's URL, title, description and date, and the section's heading, as fields on every chunk, and put the URL in the chunk's text | 6.3 citations | Done (v0.2) |
@@ -237,7 +237,7 @@ The agent's built-in citation annotations don't help either: because there's no 
 
 **How the chunks are made.** The crawler now does the splitting, because it's the step that sees a page's structure. A chunk never crosses a main section. Small neighbouring sections are joined up to 2,000 characters, the same limit as the baseline; longer ones are cut between paragraphs or table rows. There is no overlap. Every chunk starts with the headings it sits under, so a walking time always says which section of which track it belongs to. The search service only adds the vectors.
 
-**A filter that would have removed too much.** The plan was to skip everything under `other-pages/`. Checking first showed that five Heaphy Track pages below that address, including tide tables and history, are real content found nowhere else. Only the three copies are skipped.
+**A filter that would have removed too much.** The plan was to skip everything under `other-pages/`. Checking first showed that five Heaphy Track pages below that address, including tide tables and history, are real pages, not copies. Only the three copies are skipped.
 
 ### 7.2 Effect on the stored content
 
@@ -256,7 +256,7 @@ Without the second half of E1 there would have been 375 chunks: 147 of them, two
 
 ### 7.3 Results
 
-**The first attempt failed, in a useful way.** It stored the URL as a field of its own, which is the tidy way to do it, and changed one sentence of the agent's instructions to match. Retrieval looked better than the baseline. The answers were worse: the agent wrote addresses that don't exist, answered the parking question for two tracks instead of asking which one, and gave a price for 2031/32. The cause of the invented addresses was that the agent's search tool passes only a chunk's text and title to the model. The URL field never reached it, and it filled the gap.
+**The first attempt failed, in a useful way.** It stored the URL as a field of its own, which is the tidy way to do it, and changed one sentence of the agent's instructions to match. Retrieval looked better on most measures: no exact repeats, and an address stored with every chunk, though the expected page for q02 slipped from first to second. The answers were clearly worse: the agent wrote addresses that don't exist, answered the parking question for two tracks instead of asking which one, and gave a price for 2031/32. The cause of the invented addresses was that the agent's search tool passes only a chunk's text and title to the model. The URL field never reached it, and it filled the gap.
 
 The second attempt put the URL in the first line of each chunk and restored the original instructions. It also made the search for repeats stricter, because the new *repeated text* measure showed that near-copies were still getting through where *distinct texts* showed a perfect score.
 
@@ -264,7 +264,7 @@ The second attempt put the URL in the first line of each chunk and restored the 
 
 <!-- table:retrieval:exp-01-ingestion-cleanup-r2 -->
 | id | expected rank | distinct pages | distinct texts | chunks with page URL |
-|---|---|---|---|---|
+|-----|--------------|--------------|--------------|--------------------|
 | q01 | 1 | 3/5 | 5/5 | 5/5 |
 | q02 | 1 | 4/5 | 5/5 | 5/5 |
 | q03 | n/a | 5/5 | 5/5 | 5/5 |
@@ -279,29 +279,29 @@ Source: `eval/results/20261216T005343Z-exp-01-ingestion-cleanup-r2-retrieval.jso
 
 **Answers.** The agent's answers differ from run to run, so the second attempt was run five times. The baseline and the first attempt were each recorded once.
 
-<!-- table:runs:baseline,exp-01-ingestion-cleanup,exp-01-ingestion-cleanup-r2 -->
+<!-- table:runs:baseline=Baseline,exp-01-ingestion-cleanup=First attempt,exp-01-ingestion-cleanup-r2=Second attempt -->
 | version | runs | id | outcomes | cited expected URL | invented addresses | repeated text |
-|---|---|---|---|---|---|---|
-| baseline | 1 | q01 | answered 1 | 1/1 | 0 | 52% |
-| baseline | 1 | q02 | answered 1 | 1/1 | 0 | 28% |
-| baseline | 1 | q03 | clarified 1 | n/a | 0 | n/a |
-| baseline | 1 | q04 | answered 1 | n/a | 0 | n/a |
-| baseline | 1 | q05 | declined 1 | n/a | 0 | 61% |
-| exp-01-ingestion-cleanup | 1 | q01 | answered 1 | 1/1 | 1 | 42% |
-| exp-01-ingestion-cleanup | 1 | q02 | answered 1 | 0/1 | 0 | 22% |
-| exp-01-ingestion-cleanup | 1 | q03 | answered 1 | n/a | 1 | 23% |
-| exp-01-ingestion-cleanup | 1 | q04 | answered 1 | n/a | 0 | n/a |
-| exp-01-ingestion-cleanup | 1 | q05 | answered 1 | n/a | 2 | 41% |
-| exp-01-ingestion-cleanup-r2 | 5 | q01 | answered 5 | 5/5 | 0 | 23% |
-| exp-01-ingestion-cleanup-r2 | 5 | q02 | answered 5 | 5/5 | 0 | 1% |
-| exp-01-ingestion-cleanup-r2 | 5 | q03 | clarified 5 | n/a | 0 | n/a |
-| exp-01-ingestion-cleanup-r2 | 5 | q04 | answered 5 | n/a | 0 | n/a |
-| exp-01-ingestion-cleanup-r2 | 5 | q05 | declined 3, answered 1, error 1 | n/a | 0 | 9% |
+|----------------|------|-----|------------------------------|------------|------------|----------|
+| Baseline | 1 | q01 | answered 1 | 1/1 | 0 | 52% |
+| Baseline | 1 | q02 | answered 1 | 1/1 | 0 | 28% |
+| Baseline | 1 | q03 | clarified 1 | n/a | 0 | n/a |
+| Baseline | 1 | q04 | answered 1 | n/a | 0 | n/a |
+| Baseline | 1 | q05 | declined 1 | n/a | 0 | 61% |
+| First attempt | 1 | q01 | answered 1 | 1/1 | 1 | 42% |
+| First attempt | 1 | q02 | answered 1 | 0/1 | 0 | 22% |
+| First attempt | 1 | q03 | answered 1 | n/a | 1 | 23% |
+| First attempt | 1 | q04 | answered 1 | n/a | 0 | n/a |
+| First attempt | 1 | q05 | answered 1 | n/a | 2 | 41% |
+| Second attempt | 5 | q01 | answered 5 | 5/5 | 0 | 23% |
+| Second attempt | 5 | q02 | answered 5 | 5/5 | 0 | 1% |
+| Second attempt | 5 | q03 | clarified 5 | n/a | 0 | n/a |
+| Second attempt | 5 | q04 | answered 5 | n/a | 0 | n/a |
+| Second attempt | 5 | q05 | declined 3, answered 1, error 1 | n/a | 0 | 9% |
 
-Source: every `eval/results/*-<version>.jsonl` file.
+Source: every agent run in `eval/results/` labelled `baseline`, `exp-01-ingestion-cleanup`, `exp-01-ingestion-cleanup-r2`.
 <!-- /table -->
 
-*Table 5. Every recorded agent run: the baseline, the first attempt and the second attempt (r2). The error was a lost connection, not an answer.*
+*Table 5. Every recorded agent run: the baseline, the first attempt and the second attempt. The error was a lost connection, not an answer.*
 
 What the results support:
 
@@ -319,8 +319,8 @@ What remains open:
 *Early points, to be developed.*
 
 - **What is indexed mattered more than how it is searched.** A small, clean site still produced heavy repetition, and lost its headings and alerts on the way into the index.
-- **Read what is stored.** The two most serious problems, missing headings and missing alerts, didn't show in any score. Opening the stored files showed them in minutes.
-- **Measure search and answers separately, and both.** The first attempt improved search and made the answers worse. Either evaluation alone would have misled.
+- **Read what is stored.** The two most serious problems, missing headings and missing alerts, didn't show in any score. They came to light by reading the stored files and comparing two crawls.
+- **Measure search and answers separately, and both.** The first attempt improved most search measures and made the answers worse. The search evaluation alone would have misled.
 - **A perfect score can mean a blunt measure.** *Distinct texts* reached five of five while two of the five chunks said nearly the same thing.
 
 ## 9. Conclusion
@@ -343,12 +343,12 @@ git checkout paper-v0.1        # the baseline
 .\search\scripts\down.ps1
 ```
 
-Version 0.2 reads a different storage container (`website-chunks`), filled by its own crawl, so run the crawler (`site-crawler/`) before `up.ps1`. The baseline indexes the Markdown in `website-content`; a new crawl overwrites it, so the baseline copy is kept in `website-content-v0-1`. Each evaluation run writes a `.jsonl` file with every question's full record and a summary in `eval/results/`. Agent answers vary slightly between runs.
+Version 0.2 reads a different storage container (`website-chunks`), filled by its own crawl, so run the crawler (`site-crawler/`) before `up.ps1`. The baseline indexes the Markdown in `website-content`; a new crawl overwrites it, so the baseline copy is kept in `website-content-v0-1`. To rebuild the baseline, first copy those files back over `website-content`. Each evaluation run writes a `.jsonl` file with every question's full record and a summary in `eval/results/`. Agent answers vary slightly between runs.
 
 ## Appendix B. Glossary
 
 | Term | Meaning |
-|---|---|
+|----------------------------|--------------------------------------------------------------|
 | RAG (retrieval-augmented generation) | Answering with a language model that first retrieves passages from your own content and answers from them. |
 | Ingestion | Everything that happens before search: crawling, converting, chunking, embedding and indexing. |
 | Chunk | A short passage cut from a page. The index stores and returns chunks, not whole pages. |

@@ -10,6 +10,7 @@ The paper grows with the experiments. Each version is marked in the front matter
 |---|---|
 | v0.1 | Setup, method, baseline results, limitations found |
 | v0.2 | The ingestion improvements drawn from the v0.1 evaluation (E1–E4), made and measured together |
+| v0.2.1 | Adds a diagram of the v0.2 ingestion flow; same experiments and results |
 | v0.3, … | Later changes, such as a Foundry IQ knowledge base (E5) |
 | v1.0 | Experiments done, discussion and conclusion written |
 

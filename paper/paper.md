@@ -256,7 +256,7 @@ Without the second half of E1 there would have been 375 chunks: 147 of them, two
 
 ### 7.3 Results
 
-**The first attempt failed, in a useful way.** It stored the URL as a field of its own, which is the tidy way to do it, and changed one sentence of the agent's instructions to match. Retrieval looked better than the baseline. The answers were worse: the agent wrote addresses that don't exist, answered the parking question for two tracks instead of asking which one, and gave a price for 2031/32. The cause of the invented addresses was that the agent's search tool passes only a chunk's text and title to the model. The URL field never reached it, and it filled the gap.
+**The first attempt failed, in a useful way.** It stored the URL as a field of its own, which is the tidy way to do it, and changed one sentence of the agent's instructions to match. Retrieval looked better on most measures: no exact repeats, and an address stored with every chunk, though the expected page for q02 slipped from first to second. The answers were clearly worse: the agent wrote addresses that don't exist, answered the parking question for two tracks instead of asking which one, and gave a price for 2031/32. The cause of the invented addresses was that the agent's search tool passes only a chunk's text and title to the model. The URL field never reached it, and it filled the gap.
 
 The second attempt put the URL in the first line of each chunk and restored the original instructions. It also made the search for repeats stricter, because the new *repeated text* measure showed that near-copies were still getting through where *distinct texts* showed a perfect score.
 
@@ -320,7 +320,7 @@ What remains open:
 
 - **What is indexed mattered more than how it is searched.** A small, clean site still produced heavy repetition, and lost its headings and alerts on the way into the index.
 - **Read what is stored.** The two most serious problems, missing headings and missing alerts, didn't show in any score. They came to light by reading the stored files and comparing two crawls.
-- **Measure search and answers separately, and both.** The first attempt improved search and made the answers worse. The search evaluation alone would have misled.
+- **Measure search and answers separately, and both.** The first attempt improved most search measures and made the answers worse. The search evaluation alone would have misled.
 - **A perfect score can mean a blunt measure.** *Distinct texts* reached five of five while two of the five chunks said nearly the same thing.
 
 ## 9. Conclusion

@@ -13,7 +13,7 @@ Personal self-study lab: crawl an openly licensed website, index it with Foundry
 
 Azure AI Search has been renamed Foundry IQ (Azure AI Search). The resource type (`Microsoft.Search/searchServices`), APIs, SDKs and roles keep their Azure AI Search names, so the code here does too.
 
-Planned: a Foundry IQ knowledge base (agentic retrieval), ingestion tuning (chunking, Markdown clean-up), and a chat widget + backend.
+Planned: a Foundry IQ knowledge base (agentic retrieval), and a chat widget + backend.
 
 ## Run order
 
@@ -30,7 +30,7 @@ Planned: a Foundry IQ knowledge base (agentic retrieval), ingestion tuning (chun
 
 ![site-rag-lab architecture: crawler, Foundry and search resource groups, with ingestion, search and agent query flows](architecture/site-search-architecture.drawio.png)
 
-- **Ingestion (I1–I5):** the crawler job scrapes the site and stores Markdown in Blob Storage. The search indexer fetches the Markdown, chunks it and embeds it with `text-embedding-3-small`, then writes chunks and vectors to the index.
+- **Ingestion (I1–I5):** the crawler job scrapes the site, stores Markdown in Blob Storage and splits each page into chunks at its headings. The search indexer fetches the chunks and embeds them with `text-embedding-3-small`, then writes chunks and vectors to the index.
 - **Search (S1–S4):** a query is embedded with the same model, then runs as hybrid (keyword + vector) search with semantic reranking, and the top results are returned. `eval/run-retrieval.ps1` queries the index this way.
 - **Agent (A1–A5):** a question goes to the agent (`gpt-5.4-mini` in Foundry Agent Service). The agent writes a search query and sends it to Foundry IQ (Azure AI Search) through its Azure AI Search tool. Search embeds the query, runs the same hybrid search with semantic reranking, and returns the top results. The agent answers from them and cites the source pages. `eval/run-eval.ps1` exercises this path.
 - Every service-to-service call uses a managed identity: the crawler job's identity for Blob Storage, the search service's identity for Blob Storage and the embedding model, and the Foundry project's identity for the agent's calls to search. No keys are stored anywhere. The one exception is `search/scripts/up.ps1`, which reads the search admin key at run time to create the index definitions.

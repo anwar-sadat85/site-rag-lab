@@ -1,6 +1,6 @@
 # search
 
-Azure AI Search over the crawler's Markdown, built from code: Basic tier, system-assigned managed identity, integrated chunking and vectorisation (`text-embedding-3-small` on Foundry), and the free semantic ranker. Basic bills by the hour, so `up` creates the service and a populated index, and `down` deletes it completely when it's idle.
+Azure AI Search over the crawler's chunks, built from code: Basic tier, system-assigned managed identity, integrated vectorisation (`text-embedding-3-small` on Foundry), and the free semantic ranker. Basic bills by the hour, so `up` creates the service and a populated index, and `down` deletes it completely when it's idle.
 
 There are no keys in the repo. The search service reads Blob Storage and calls Foundry with its managed identity. `up.ps1` fetches the admin key at runtime and keeps it in memory only.
 
@@ -29,6 +29,10 @@ search/
 
 `up.ps1` fills in these placeholders: `${STORAGE_RESOURCE_ID}`, `${CONTAINER_NAME}`, `${FOUNDRY_ENDPOINT}`, `${EMBEDDING_DEPLOYMENT}`, `${EMBEDDING_MODEL}` and `${PREFIX}`. It creates a data source, an index, a skillset and an indexer, named `<prefix>-datasource`, `<prefix>-index`, `<prefix>-skillset` and `<prefix>-indexer`.
 
+The crawler splits pages into chunks, so there is no split skill here. The indexer reads each JSON file as an array (`parsingMode: jsonArray`), one search document per chunk, and the skillset only adds the vector. Every document carries `url`, `title`, `heading`, `description` and `lastmod`.
+
+Changing the chunks or the index fields? Run `down` then `up`. Running `up` over an existing index leaves old chunks in it.
+
 ## Prerequisites
 
 - Azure CLI with Bicep (`az upgrade`, `az bicep upgrade`), then `az login` and `az account set --subscription <id>`.
@@ -42,7 +46,7 @@ Edit [scripts/config.ps1](scripts/config.ps1) and replace every `<...>` value. B
 
 - `SearchResourceGroup` must be a group used **only** for search, because `down` deletes it.
 - `SearchServiceName` must be globally unique.
-- `StorageResourceGroup`, `StorageAccountName` and `ContainerName` are the crawler's (`website-content`).
+- `StorageResourceGroup`, `StorageAccountName` and `ContainerName` are the crawler's (`website-chunks`).
 - `FoundryResourceGroup`, `FoundryAccountName`, `EmbeddingDeployment` and `EmbeddingModel` are the Foundry resource, its embedding deployment and the model name.
 
 ## Run
@@ -80,15 +84,9 @@ Invoke-RestMethod -Method Post -Uri $uri -Headers @{ 'api-key' = $key } -Content
   "semanticConfiguration": "site-rag-semantic-config",
   "captions": "extractive",
   "answers": "extractive|count-3",
-  "select": "title, chunk",
+  "select": "title, heading, url, chunk",
   "top": 5
 }
 ```
 
 If you change `Prefix`, change `semanticConfiguration` to match (`<prefix>-semantic-config`). You can also leave it out, because it's the index default.
-
-## TODO
-
-- **Duplicate pages:** the crawler writes some pages more than once, which gives duplicate chunks. Fix this in the crawler.
-- **Heading-aware chunking:** `SplitSkill` currently cuts fixed 2000-character pages with 500 overlap. Split on Markdown headings instead.
-- **Front matter to fields:** map `url`, `title`, `description`, `lastmod` and `section` from the YAML front matter to index fields, so answers can cite the source URL. `title` currently comes from the blob file name, and the front matter is indexed as part of the chunk text.

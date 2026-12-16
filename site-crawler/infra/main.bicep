@@ -37,6 +37,15 @@ param crawlInclude string = ''
 @description('Optional regex: whole lines matching it are removed from extracted page text (site logo/header leftovers).')
 param crawlStripLines string = ''
 
+@description('Optional regex: sections whose heading matches it are removed from extracted page text (shared footers).')
+param crawlDropSections string = ''
+
+@description('Optional regex on the page HTML: when it matches, wait for a response matching crawlWaitResponse before reading the page.')
+param crawlWaitElement string = ''
+
+@description('Optional regex on response URLs; see crawlWaitElement.')
+param crawlWaitResponse string = ''
+
 @description('Parallel browser pages per run.')
 @minValue(1)
 @maxValue(16)
@@ -91,6 +100,9 @@ module crawler 'modules/crawler.bicep' = {
     crawlInclude: crawlInclude
     crawlConcurrency: crawlConcurrency
     crawlStripLines: crawlStripLines
+    crawlDropSections: crawlDropSections
+    crawlWaitElement: crawlWaitElement
+    crawlWaitResponse: crawlWaitResponse
     crawlUserAgent: crawlUserAgent
     crawlHeaderName: crawlHeaderName
     crawlHeaderValue: crawlHeaderValue
@@ -107,6 +119,7 @@ output jobName string = crawler.outputs.jobName
 output storageAccountName string = crawler.outputs.storageAccountName
 output storageBlobEndpoint string = crawler.outputs.storageBlobEndpoint
 output contentContainer string = crawler.outputs.contentContainer
+output chunksContainer string = crawler.outputs.chunksContainer
 output identityName string = crawler.outputs.identityName
 output identityPrincipalId string = crawler.outputs.identityPrincipalId
 output identityClientId string = crawler.outputs.identityClientId

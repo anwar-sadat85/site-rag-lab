@@ -35,7 +35,7 @@ Planned: a Foundry IQ knowledge base (agentic retrieval), and a chat widget + ba
 - **Agent (A1–A5):** a question goes to the agent (`gpt-5.4-mini` in Foundry Agent Service). The agent writes a search query and sends it to Foundry IQ (Azure AI Search) through its Azure AI Search tool. Search embeds the query, runs the same hybrid search with semantic reranking, and returns the top results. The agent answers from them and cites the source pages. `eval/run-eval.ps1` exercises this path.
 - Every service-to-service call uses a managed identity: the crawler job's identity for Blob Storage, the search service's identity for Blob Storage and the embedding model, and the Foundry project's identity for the agent's calls to search. No keys are stored anywhere. The one exception is `search/scripts/up.ps1`, which reads the search admin key at run time to create the index definitions.
 
-The diagram source is [architecture/site-search-architecture.drawio](architecture/site-search-architecture.drawio). Edit it in draw.io, then re-export the PNG.
+The diagram source is [architecture/site-search-architecture.drawio](architecture/site-search-architecture.drawio). Edit it in draw.io, then re-export the PNG. It shows version 0.2; the [v0.1 diagram](architecture/site-search-architecture-v0.1.drawio.png) is kept because the paper's baseline section uses it.
 
 ## Content source and attribution
 

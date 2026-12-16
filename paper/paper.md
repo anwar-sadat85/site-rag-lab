@@ -54,9 +54,9 @@ The questions the paper answers:
 
 *In short: a crawler copies the website into storage, a search service turns it into a searchable index, and an agent searches that index to answer questions. No passwords or keys connect the parts. This section describes the baseline; section 7 describes what version 0.2 changes.*
 
-![Architecture: crawler, Foundry and search resource groups, with ingestion, search and agent query flows](../architecture/site-search-architecture.drawio.png)
+![Architecture: crawler, Foundry and search resource groups, with ingestion, search and agent query flows](../architecture/site-search-architecture-v0.1.drawio.png)
 
-*Figure 1. The three flows. Blue: ingestion (I1–I5). Black: a direct search, as the retrieval evaluation does it (S1–S4). Orange: a question to the agent (A1–A5).*
+*Figure 1. The three flows at baseline. Blue: ingestion (I1–I5). Black: a direct search, as the retrieval evaluation does it (S1–S4). Orange: a question to the agent (A1–A5).*
 
 **Ingestion.** A crawler runs as a container job, started by hand when the content needs refreshing. It reads the site's sitemap, keeps only the Great Walks track pages, renders each page in a headless browser, converts it to Markdown and stores it in Blob Storage. Each file starts with a small header (front matter) holding the page's URL, title, description and last-modified date.
 
@@ -235,7 +235,11 @@ The agent's built-in citation annotations don't help either: because there's no 
 | E4 | Keep the pages' headings, wait for their alerts, and split chunks at them instead of at a fixed size | 6.2 headings and alerts, 6.1 repeated sub-pages | Done (v0.2) |
 | E5 | Foundry IQ knowledge base (agentic retrieval) instead of a single query | 6.4 query variation | Considered, as a separate version: it changes retrieval, not ingestion |
 
-**How the chunks are made.** The crawler now does the splitting, because it's the step that sees a page's structure. A chunk never crosses a main section. Small neighbouring sections are joined up to 2,000 characters, the same limit as the baseline; longer ones are cut between paragraphs or table rows. There is no overlap. Every chunk starts with the headings it sits under, so a walking time always says which section of which track it belongs to. The search service only adds the vectors.
+**How the chunks are made.** The crawler now does the splitting, because it's the step that sees a page's structure. A chunk never crosses a main section. Small neighbouring sections are joined up to 2,000 characters, the same limit as the baseline; longer ones are cut between paragraphs or table rows. There is no overlap. Every chunk starts with the headings it sits under, so a walking time always says which section of which track it belongs to. The search service only adds the vectors. Figure 2 shows the new flow.
+
+![Architecture in version 0.2: the crawler stores Markdown and page chunks in two containers, and the indexer reads only the chunks](../architecture/site-search-architecture.drawio.png)
+
+*Figure 2. The flows in version 0.2. Only ingestion (blue) differs from Figure 1: the crawler splits the pages and stores the chunks in a second container (I2), and the indexer fetches those chunks (I3) and embeds them (I4) without splitting anything itself.*
 
 **A filter that would have removed too much.** The plan was to skip everything under `other-pages/`. Checking first showed that five Heaphy Track pages below that address, including tide tables and history, are real pages, not copies. Only the three copies are skipped.
 

@@ -120,8 +120,8 @@ Logs: Log Analytics → `ContainerAppConsoleLogs_CL` (filter on `ContainerJobNam
 Each page becomes one JSON file in `website-chunks`: an array of records with `chunk_id`, `parent_id`, `url`, `title`, `heading`, `description`, `lastmod` and `chunk`, matching the fields in `search/index.json`.
 
 - A chunk never crosses a level-2 heading. Smaller sections are joined up to 2,000 characters; longer ones are cut between paragraphs or table rows, without overlap.
-- Every chunk starts with the page title and the headings it sits under.
-- When a section on a page also appears on a page below it (a track page repeats its `fees-and-bookings/` page), only the copy on the more specific page is kept. The log reports these as `chunks_repeated`.
+- Every chunk starts with the page's URL (`url:` line), its title and the headings it sits under. Foundry's agent search tool doesn't pass the `url` field to the model, so the address has to be in the text.
+- When every line of a chunk also appears on a page below it (a track page repeats its `fees-and-bookings/` page), only the copy on the more specific page is kept. The log reports these as `chunks_repeated`.
 - PDFs and Office files are stored in `website-content` but not chunked, so they aren't indexed.
 
 ## Local development

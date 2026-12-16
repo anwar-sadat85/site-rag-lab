@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import base64
-import hashlib
 import json
 import re
 import time
@@ -23,12 +22,9 @@ from azure.identity import AzureCliCredential
 from azure.search.documents import SearchClient
 from azure.search.documents.models import VectorizableTextQuery
 
+from text_measures import repeated_share, text_key
+
 FRONT_MATTER_URL = re.compile(r'^url:\s*"?([^"\r\n]+)"?\s*$', re.MULTILINE)
-
-
-URL_LINE = re.compile(r"\A\s*url: \S+\s*\n")
-LEADING_HEADINGS = re.compile(r"\A\s*(?:#{1,6} .*(?:\n|\Z))+")
-FRONT_MATTER_BLOCK = re.compile(r"\A---\s*\n.*?\n---\s*\n", re.DOTALL)
 
 
 def norm_url(url: str) -> str:
@@ -41,29 +37,6 @@ def expected_urls(q: dict) -> list[str]:
     if isinstance(value, str):
         value = [value]
     return [u for u in value if u and u.strip()]
-
-
-def text_key(text: str) -> str:
-    """Identity of a chunk's text, for counting duplicates: front matter and the headings at
-    the start removed, whitespace collapsed, lower-cased. The headings go because the same section
-    sits under different ones on a track page and on its own page. Two chunks with the same key say
-    the same thing (e.g. a track page and its other-pages/ copy), even though their URLs differ."""
-    body = FRONT_MATTER_BLOCK.sub("", text or "", count=1)
-    body = LEADING_HEADINGS.sub("", URL_LINE.sub("", body, count=1), count=1)
-    return hashlib.sha1(" ".join(body.split()).lower().encode("utf-8")).hexdigest()[:12]
-
-
-def repeated_share(texts: list[str]) -> float:
-    """Share of the page text (0 to 1) that a higher-ranked chunk in the list already contained,
-    compared line by line. Unlike distinct texts, this also sees near-copies and chunk overlap."""
-    seen, total, repeated = set(), 0, 0
-    for text in texts:
-        body = URL_LINE.sub("", FRONT_MATTER_BLOCK.sub("", text or "", count=1), count=1)
-        lines = {" ".join(l.split()).lower() for l in body.splitlines() if l.strip() and not l.startswith("#")}
-        total += sum(map(len, lines))
-        repeated += sum(len(l) for l in lines & seen)
-        seen |= lines
-    return repeated / total if total else 0.0
 
 
 def distinct_counts(items: list) -> tuple[int, int]:

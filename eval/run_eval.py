@@ -19,7 +19,8 @@ from pathlib import Path
 from azure.ai.projects import AIProjectClient
 from azure.identity import AzureCliCredential
 
-from run_retrieval import distinct_counts, expected_urls, mean, page_url_from_parent, text_key
+from run_retrieval import distinct_counts, expected_urls, mean, page_url_from_parent
+from text_measures import text_key
 
 # Must match the exact phrases in agent/instructions.md.
 NOT_FOUND = "I couldn't find that in the DOC pages I can search."

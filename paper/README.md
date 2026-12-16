@@ -30,7 +30,7 @@ Results tables are generated, not typed. In `paper.md`, each table sits between 
 <!-- /table -->
 ```
 
-`retrieval` or `agent` picks the evaluation; the last part is the run label. After a new evaluation run:
+`retrieval` or `agent` picks the evaluation; the last part is the run label. `runs` sums up every agent run of one or more labels, separated by commas. After a new evaluation run:
 
 ```powershell
 .\.venv\Scripts\python.exe paper\scripts\build_tables.py          # refresh the tables

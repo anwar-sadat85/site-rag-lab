@@ -40,4 +40,8 @@ Search must be up. `run-eval` also needs the agent deployed. Each run writes `re
 - **expected rank** (retrieval): the first top-N hit whose page URL matches any expected URL. The page URL is rebuilt from the chunk's `parent_id`, which encodes the blob path the crawler derived from the URL. A front-matter `url:` in the chunk also counts. Titles aren't used, because many pages share one (every Great Walk has a `fees-and-bookings.md`). MRR@N is averaged over questions that have an expected URL.
 - **distinct pages / distinct texts** (both scripts): among the chunks returned, the number of different page URLs and the number of different chunk texts. Texts are compared with the front matter and leading headings removed and whitespace and case ignored, so a track page's chunk and its identical `other-pages/` copy count once, even though their URLs differ. Hits minus distinct texts is the number of top-N slots holding repeated text. Only exact repeats count; the same paragraphs split at different chunk boundaries don't. In `run-eval` the counts cover every chunk the agent's searches returned for the question.
 
+- **repeated text:** the share of the returned text that a higher-ranked chunk had already shown, line by line. It also catches near-copies and overlap, which *distinct texts* misses.
+
+The agent's answers differ between runs, so run `run-eval` several times with the same label; the paper's `runs` table sums them up.
+
 The agent outcomes are heuristics. Read the answers in the `.jsonl` before drawing conclusions. In the baseline index, the agent could only cite a URL when it retrieved a page's first chunk, which carried the front matter (see `agent/README.md`). `run-retrieval` reports how many returned chunks carry their page URL.
